@@ -70,14 +70,7 @@ public record AiProvidersProperties(
     public record ProviderConfig(
             String apiKey,
             String baseUrl,
-            String model,
-
-            /**
-                 * 模型最大上下文窗口。
-             *
-                 * 说明：用于工具结果剪枝、上下文工程等场景。<=0 表示未配置。
-             */
-            int windowTokens
+            String model
     ) {
     }
 

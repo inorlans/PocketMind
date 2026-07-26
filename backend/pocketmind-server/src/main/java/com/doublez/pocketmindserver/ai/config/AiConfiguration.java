@@ -1,9 +1,6 @@
 package com.doublez.pocketmindserver.ai.config;
 
 import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
-import com.doublez.pocketmindserver.ai.context.PruningToolCallAdvisor;
-import com.doublez.pocketmindserver.ai.context.ToolResultContextEngineeringProperties;
-import com.doublez.pocketmindserver.ai.context.TrustedModelContextWindowResolver;
 import com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties;
 import com.doublez.pocketmindserver.ai.observability.langfuse.AiLangfuseHttpBodyCaptureInterceptor;
 import com.doublez.pocketmindserver.ai.observability.langfuse.LangfuseChatObservationAdvisor;
@@ -35,9 +32,7 @@ import org.springframework.util.StringUtils;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * AI 模块配置
@@ -289,10 +284,9 @@ public class AiConfiguration {
                                         AiProvidersProperties providers,
                                         JsonMapper aiJsonMapper,
                                         AiObservabilityProperties observabilityProperties,
-                                        ToolResultContextEngineeringProperties toolResultProps,
                                         List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.CHAT_PRIMARY, primaryChatModel, providers, providers.resolveConfig(AiClientId.CHAT_PRIMARY).model(), aiJsonMapper,
-            observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.CHAT_PRIMARY, primaryChatModel, providers.resolveConfig(AiClientId.CHAT_PRIMARY).model(), aiJsonMapper,
+            observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.CHAT_SECONDARY_CLIENT)
@@ -301,10 +295,9 @@ public class AiConfiguration {
                                           AiProvidersProperties providers,
                                           JsonMapper aiJsonMapper,
                                           AiObservabilityProperties observabilityProperties,
-                                          ToolResultContextEngineeringProperties toolResultProps,
                                           List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.CHAT_SECONDARY, secondaryChatModel, providers, providers.resolveConfig(AiClientId.CHAT_SECONDARY).model(), aiJsonMapper,
-            observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.CHAT_SECONDARY, secondaryChatModel, providers.resolveConfig(AiClientId.CHAT_SECONDARY).model(), aiJsonMapper,
+            observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.CHAT_FALLBACK_CLIENT)
@@ -313,10 +306,9 @@ public class AiConfiguration {
                                          AiProvidersProperties providers,
                                          JsonMapper aiJsonMapper,
                                          AiObservabilityProperties observabilityProperties,
-                                         ToolResultContextEngineeringProperties toolResultProps,
                                          List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.CHAT_FALLBACK, fallbackChatModel, providers, providers.resolveConfig(AiClientId.CHAT_FALLBACK).model(), aiJsonMapper,
-            observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.CHAT_FALLBACK, fallbackChatModel, providers.resolveConfig(AiClientId.CHAT_FALLBACK).model(), aiJsonMapper,
+            observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.VISION_PRIMARY_CLIENT)
@@ -324,10 +316,9 @@ public class AiConfiguration {
                                        AiProvidersProperties providers,
                                        JsonMapper aiJsonMapper,
                                        AiObservabilityProperties observabilityProperties,
-                                       ToolResultContextEngineeringProperties toolResultProps,
                                        List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.VISION_PRIMARY, visionChatModel, providers, providers.resolveConfig(AiClientId.VISION_PRIMARY).model(), aiJsonMapper,
-                observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.VISION_PRIMARY, visionChatModel, providers.resolveConfig(AiClientId.VISION_PRIMARY).model(), aiJsonMapper,
+                observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.VISION_SECONDARY_CLIENT)
@@ -336,10 +327,9 @@ public class AiConfiguration {
                                                 AiProvidersProperties providers,
                                                 JsonMapper aiJsonMapper,
                                                 AiObservabilityProperties observabilityProperties,
-                                                ToolResultContextEngineeringProperties toolResultProps,
                                                 List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.VISION_SECONDARY, visionSecondaryModel, providers, providers.resolveConfig(AiClientId.VISION_SECONDARY).model(), aiJsonMapper,
-            observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.VISION_SECONDARY, visionSecondaryModel, providers.resolveConfig(AiClientId.VISION_SECONDARY).model(), aiJsonMapper,
+            observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.VISION_FALLBACK_CLIENT)
@@ -348,9 +338,8 @@ public class AiConfiguration {
                                                AiProvidersProperties providers,
                                                JsonMapper aiJsonMapper,
                                                AiObservabilityProperties observabilityProperties,
-                                               ToolResultContextEngineeringProperties toolResultProps,
                                                List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.VISION_FALLBACK, chatModel, providers, providers.resolveConfig(AiClientId.VISION_FALLBACK).model(), aiJsonMapper, observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.VISION_FALLBACK, chatModel, providers.resolveConfig(AiClientId.VISION_FALLBACK).model(), aiJsonMapper, observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.IMAGE_CLIENT)
@@ -359,10 +348,9 @@ public class AiConfiguration {
                                       AiProvidersProperties providers,
                                       JsonMapper aiJsonMapper,
                                       AiObservabilityProperties observabilityProperties,
-                                      ToolResultContextEngineeringProperties toolResultProps,
                                       List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.IMAGE, imageChatModel, providers, providers.resolveConfig(AiClientId.IMAGE).model(), aiJsonMapper,
-            observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.IMAGE, imageChatModel, providers.resolveConfig(AiClientId.IMAGE).model(), aiJsonMapper,
+            observabilityProperties, toolCallbacks);
     }
 
     @Bean(AiBeanNames.AUDIO_CLIENT)
@@ -371,19 +359,16 @@ public class AiConfiguration {
                                       AiProvidersProperties providers,
                                       JsonMapper aiJsonMapper,
                                       AiObservabilityProperties observabilityProperties,
-                                      ToolResultContextEngineeringProperties toolResultProps,
                                       List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.AUDIO, audioChatModel, providers, providers.resolveConfig(AiClientId.AUDIO).model(), aiJsonMapper,
-            observabilityProperties, toolResultProps, toolCallbacks);
+        return buildChatClient(AiClientId.AUDIO, audioChatModel, providers.resolveConfig(AiClientId.AUDIO).model(), aiJsonMapper,
+            observabilityProperties, toolCallbacks);
     }
 
     private ChatClient buildChatClient(AiClientId clientId,
                                        OpenAiChatModel chatModel,
-                                       AiProvidersProperties providers,
                                        String modelName,
                                        JsonMapper aiJsonMapper,
                                        AiObservabilityProperties observabilityProperties,
-                                       ToolResultContextEngineeringProperties toolResultContextEngineeringProperties,
                                        List<ToolCallback> toolCallbacks) {
         ChatClient.Builder builder = ChatClient.builder(chatModel);
 
@@ -394,10 +379,12 @@ public class AiConfiguration {
             builder.defaultAdvisors(new LangfuseChatObservationAdvisor(aiJsonMapper));
         }
 
-        // 2) 工具调用：默认 tool advisor（可选剪枝），以及独立的落库观察者 advisor。
+        // 2) 工具调用：默认 tool advisor，以及独立的落库观察者 advisor。
         //    注意：只有在存在 tool callback 时才挂载，避免无工具场景引入额外复杂度。
         if (!selectedToolCallbacks.isEmpty()) {
-            ToolCallAdvisor toolCallAdvisor = buildToolCallAdvisor(providers, toolResultContextEngineeringProperties, modelName);
+            ToolCallAdvisor toolCallAdvisor = ToolCallAdvisor.builder()
+                    .toolCallingManager(ToolCallingManager.builder().build())
+                    .build();
             builder.defaultAdvisors(toolCallAdvisor, persistingToolCallAdvisor());
         }
 
@@ -437,45 +424,6 @@ public class AiConfiguration {
 
     // endregion
 
-    private ToolCallAdvisor buildToolCallAdvisor(AiProvidersProperties providers,
-                                                 ToolResultContextEngineeringProperties props,
-                                                 String modelName) {
-        if (props != null && props.enabled()) {
-            Map<String, Integer> windowTokens = resolveWindowTokensFromProviders(providers);
-            if (windowTokens.isEmpty()) {
-                if (props.modelWindowTokens() != null && !props.modelWindowTokens().isEmpty()) {
-                    windowTokens = props.modelWindowTokens();
-                }
-            }
-
-            // 强约束：启用剪枝时，必须为当前模型显式配置上下文窗口。
-            if (!hasExplicitWindowTokensForModel(windowTokens, modelName)) {
-                throw new BusinessException(ApiCode.INTERNAL_ERROR, HttpStatus.INTERNAL_SERVER_ERROR,
-                    "已开启 pocketmind.context-engineering.tool-result.enabled=true，但未为当前模型配置 window-tokens，model="
-                                + (modelName == null ? "" : modelName)
-                        + "。请在 pocketmind.ai.providers.configs.*.window-tokens 或 pocketmind.context-engineering.tool-result.model-window-tokens 中显式配置。"
-                );
-            }
-
-            TrustedModelContextWindowResolver resolver = new TrustedModelContextWindowResolver(
-                    props.defaultWindowTokens(),
-                    windowTokens
-            );
-            return new PruningToolCallAdvisor(
-                    ToolCallingManager.builder().build(),
-                    props.compressStartRatio(),
-                    props.keepRecentToolResponses(),
-                    resolver,
-                    modelName
-            );
-        }
-
-        // 默认 ToolCallAdvisor（落库由独立的 persistingToolCallAdvisor() 负责）
-        return ToolCallAdvisor.builder()
-                .toolCallingManager(ToolCallingManager.builder().build())
-                .build();
-    }
-
     /**
      * 工具调用循环内的落库观察者：同时支持 .call() 和 .stream()，与 buildToolCallAdvisor()
      * 返回的工具执行 advisor 相互独立，挂载顺序由各自 order 决定，不需要手动排列。
@@ -483,81 +431,6 @@ public class AiConfiguration {
     @Bean
     public PersistingToolCallAdvisor persistingToolCallAdvisor() {
         return new PersistingToolCallAdvisor(chatMessageRepository, objectMapper);
-    }
-
-    private boolean hasExplicitWindowTokensForModel(Map<String, Integer> windowTokens, String modelName) {
-        if (windowTokens == null || windowTokens.isEmpty()) {
-            return false;
-        }
-        if (modelName == null || modelName.isBlank()) {
-            return false;
-        }
-
-        String raw = modelName.trim();
-        Integer exact = windowTokens.get(raw);
-        if (exact != null && exact > 0) {
-            return true;
-        }
-
-        String normalized = normalizeModelName(raw);
-        if (normalized == null || normalized.isBlank()) {
-            return false;
-        }
-        for (Map.Entry<String, Integer> entry : windowTokens.entrySet()) {
-            if (entry == null || entry.getKey() == null) {
-                continue;
-            }
-            Integer tokens = entry.getValue();
-            if (tokens == null || tokens <= 0) {
-                continue;
-            }
-            String keyNorm = normalizeModelName(entry.getKey());
-            if (normalized.equals(keyNorm)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private String normalizeModelName(String modelName) {
-        if (modelName == null) {
-            return null;
-        }
-        String trimmed = modelName.trim();
-        if (trimmed.isEmpty()) {
-            return null;
-        }
-
-        String candidate = trimmed;
-        int slash = candidate.lastIndexOf('/');
-        if (slash >= 0 && slash + 1 < candidate.length()) {
-            candidate = candidate.substring(slash + 1);
-        }
-        int colon = candidate.lastIndexOf(':');
-        if (colon >= 0 && colon + 1 < candidate.length()) {
-            candidate = candidate.substring(colon + 1);
-        }
-        return candidate.toLowerCase();
-    }
-
-    private Map<String, Integer> resolveWindowTokensFromProviders(AiProvidersProperties providers) {
-        if (providers == null || providers.configs() == null || providers.configs().isEmpty()) {
-            return Map.of();
-        }
-
-        Map<String, Integer> map = new HashMap<>();
-        for (AiProvidersProperties.ProviderConfig config : providers.configs().values()) {
-            if (config == null) {
-                continue;
-            }
-            String model = config.model();
-            int tokens = config.windowTokens();
-            if (model == null || model.isBlank() || tokens <= 0) {
-                continue;
-            }
-            map.put(model.trim(), tokens);
-        }
-        return map;
     }
 
     private ToolCallback[] wrapToolCallbacks(List<ToolCallback> callbacks,

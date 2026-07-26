@@ -17,14 +17,12 @@ class AiProvidersPropertiesTest {
         AiProvidersProperties.ProviderConfig deepseek = new AiProvidersProperties.ProviderConfig(
                 "k1",
                 "https://api.deepseek.com",
-                "deepseek-chat",
-                131072
+                "deepseek-chat"
         );
         AiProvidersProperties.ProviderConfig dashscope = new AiProvidersProperties.ProviderConfig(
                 "k2",
                 "https://dashscope.aliyuncs.com/compatible-mode/v1",
-                "qwen",
-                65536
+                "qwen"
         );
 
         AiProvidersProperties props = new AiProvidersProperties(
@@ -54,14 +52,12 @@ class AiProvidersPropertiesTest {
         AiProvidersProperties.ProviderConfig deepseek = new AiProvidersProperties.ProviderConfig(
                 "k1",
                 "https://api.deepseek.com",
-                "deepseek-chat",
-                131072
+                "deepseek-chat"
         );
         AiProvidersProperties.ProviderConfig dashscope = new AiProvidersProperties.ProviderConfig(
                 "k2",
                 "https://dashscope.aliyuncs.com/compatible-mode/v1",
-                "qwen",
-                65536
+                "qwen"
         );
 
         AiProvidersProperties props = new AiProvidersProperties(

@@ -51,19 +51,6 @@ mybatis-plus:
     map-underscore-to-camel-case: true
 
 pocketmind:
-  demo:
-    # demo 仅用于验证 Langfuse/上下文评估链路，避免在非开发环境暴露 /demo 接口与相关 Bean。
-    enabled: true
-    # 默认从 backend 目录启动，skills 在仓库根目录的 .claude/skills。
-    skills-path: "${user.dir}/../.claude/skills"
-    http:
-      # 启用 stream 输出，改成 false。
-      buffering-enabled: true
-    tool-response-pruning:
-      default-window-tokens: 64000
-      # 上下文窗口进行压缩
-      start-ratio: 0.05
-      keep-recent-tool-responses: 2
   jwt:
     secret: kjW0F9ieDxbd94LOdqQMRIFUjbzJt8/U33WltGqYD4A=
     user-id-claim: ${POCKETMIND_JWT_USER_ID_CLAIM:userId}
@@ -106,7 +93,6 @@ app:
 # 更改日志记录
 logging:
   level:
-    com.doublez.pocketmindserver.demo: DEBUG
     org.springframework.ai.tool: DEBUG
     org.springframework.ai.chat.client.advisor: DEBUG
     org.springframework.ai.openai: DEBUG
