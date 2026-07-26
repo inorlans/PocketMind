@@ -373,12 +373,34 @@ class _LogInterceptor extends Interceptor {
   }
 }
 
+/// 连接在收到任何响应头之前就被关闭(常见于 VPN/弱网下复用了已失效的长连接)。
+/// 这种情况下请求还没被服务端处理过,重试一次是安全的。
+bool _isDeadConnectionBeforeResponse(DioException err) {
+  return err.error?.toString().contains(
+        'Connection closed before full header was received',
+      ) ??
+      false;
+}
+
 /// 错误处理拦截器
 class _ErrorInterceptor extends Interceptor {
   final String tag = 'HttpClient';
 
   @override
-  void onError(DioException err, ErrorInterceptorHandler handler) {
+  void onError(DioException err, ErrorInterceptorHandler handler) async {
+    final alreadyRetried = err.requestOptions.extra['retried'] == true;
+    if (!alreadyRetried && _isDeadConnectionBeforeResponse(err)) {
+      err.requestOptions.extra['retried'] = true;
+      PMlog.w(tag, '连接在响应前中断,重试一次: ${err.requestOptions.uri}');
+      try {
+        final response = await HttpClient().dio.fetch(err.requestOptions);
+        handler.resolve(response);
+        return;
+      } catch (_) {
+        // 重试仍失败,走下面正常的错误处理
+      }
+    }
+
     // 统一错误处理
     String errorMessage = _handleError(err);
     PMlog.e(tag, '请求错误: $errorMessage');

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:dio/dio.dart';
@@ -7,6 +9,38 @@ import 'package:pocketmind/api/http_client.dart';
 class MockDio extends Mock implements Dio {}
 
 class MockResponse extends Mock implements Response {}
+
+/// 模拟"连接在收到响应头之前中断"场景的假 adapter：
+/// 前 [failTimes] 次请求抛出指定错误，之后返回成功响应。
+class _FlakyAdapter implements HttpClientAdapter {
+  _FlakyAdapter({this.failTimes = 1, required this.failMessage});
+
+  final int failTimes;
+  final String failMessage;
+  int calls = 0;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    calls++;
+    if (calls <= failTimes) {
+      throw Exception(failMessage);
+    }
+    return ResponseBody.fromString(
+      'ok',
+      200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.textPlainContentType],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
 
 void main() {
   group('HttpClient - API 响应格式测试', () {
@@ -300,6 +334,65 @@ void main() {
       final response = ApiResponse.fromJson(json, (d) => d);
       expect((response.data as Map)['count'], 123);
       expect(((response.data as Map)['items'] as List).length, 3);
+    });
+  });
+
+  group('HttpClient - 连接中断重试测试', () {
+    late HttpClientAdapter originalAdapter;
+
+    setUp(() {
+      originalAdapter = HttpClient().dio.httpClientAdapter;
+    });
+
+    tearDown(() {
+      HttpClient().dio.httpClientAdapter = originalAdapter;
+    });
+
+    test('连接在响应头前中断 -> 自动重试一次并成功', () async {
+      final adapter = _FlakyAdapter(
+        failTimes: 1,
+        failMessage:
+            'Connection closed before full header was received, uri = http://test/retry',
+      );
+      HttpClient().dio.httpClientAdapter = adapter;
+
+      final result = await HttpClient().get<String>(
+        '/test/retry',
+        options: Options(responseType: ResponseType.plain),
+      );
+
+      expect(result, 'ok');
+      expect(adapter.calls, 2);
+    });
+
+    test('连续两次都中断 -> 不无限重试，最终抛出异常', () async {
+      final adapter = _FlakyAdapter(
+        failTimes: 99,
+        failMessage:
+            'Connection closed before full header was received, uri = http://test/retry',
+      );
+      HttpClient().dio.httpClientAdapter = adapter;
+
+      await expectLater(
+        HttpClient().get<String>('/test/retry'),
+        throwsA(isA<HttpException>()),
+      );
+      // 原始 1 次 + 重试 1 次，不会更多
+      expect(adapter.calls, 2);
+    });
+
+    test('非"连接中断"类错误不会触发重试', () async {
+      final adapter = _FlakyAdapter(
+        failTimes: 99,
+        failMessage: '服务器内部错误',
+      );
+      HttpClient().dio.httpClientAdapter = adapter;
+
+      await expectLater(
+        HttpClient().get<String>('/test/retry'),
+        throwsA(isA<HttpException>()),
+      );
+      expect(adapter.calls, 1);
     });
   });
 }
