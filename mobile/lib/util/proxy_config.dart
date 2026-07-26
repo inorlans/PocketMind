@@ -15,7 +15,7 @@ class GlobalHttpOverrides extends HttpOverrides {
     // 设置代理
     client.findProxy = (uri) {
       // 如果是局域网地址，直接连接，不走代理
-      if (_isLocalAddress(uri.host)) {
+      if (isLocalAddress(uri.host)) {
         return 'DIRECT';
       }
       return 'PROXY $proxyString;';
@@ -32,7 +32,7 @@ class GlobalHttpOverrides extends HttpOverrides {
     return client;
   }
 
-  bool _isLocalAddress(String host) {
+  static bool isLocalAddress(String host) {
     if (host == 'localhost' || host == '127.0.0.1' || host == '::1') {
       return true;
     }
@@ -46,17 +46,18 @@ class GlobalHttpOverrides extends HttpOverrides {
     final parts = host.split('.');
     if (parts.length != 4) return false;
 
-    try {
-      final p0 = int.parse(parts[0]);
-      final p1 = int.parse(parts[1]);
+    // 域名恰好也有 4 个 "." 分段时 (如 devcloud.woa.com 的四段主机名),
+    // 用 tryParse 而非 parse+catch, 避免把非数字域名段误判为解析异常后仍继续走后面的逻辑
+    final octets = parts.map(int.tryParse).toList();
+    if (octets.any((o) => o == null || o < 0 || o > 255)) return false;
 
-      if (p0 == 10) return true;
-      if (p0 == 172 && p1 >= 16 && p1 <= 31) return true;
-      if (p0 == 192 && p1 == 168) return true;
-      if (p0 == 169 && p1 == 254) return true;
-    } catch (_) {
-      return false;
-    }
+    final p0 = octets[0]!;
+    final p1 = octets[1]!;
+
+    if (p0 == 10) return true;
+    if (p0 == 172 && p1 >= 16 && p1 <= 31) return true;
+    if (p0 == 192 && p1 == 168) return true;
+    if (p0 == 169 && p1 == 254) return true;
 
     return false;
   }
