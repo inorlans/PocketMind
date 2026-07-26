@@ -7,7 +7,7 @@ import com.doublez.pocketmindserver.ai.application.memory.MemoryQueryServiceImpl
 import com.doublez.pocketmindserver.ai.application.stream.ChatSseEventFactory;
 import com.doublez.pocketmindserver.ai.application.stream.ChatStreamCancellationManager;
 import com.doublez.pocketmindserver.ai.application.stream.SseReplyService;
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmindserver.ai.tool.skill.TenantSkillToolResolver;
 import com.doublez.pocketmindserver.attachment.domain.vision.AttachmentVisionRepository;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageEntity;
@@ -126,7 +126,9 @@ class AiChatServicePauseTest {
                 null,  // SessionCommitService — 单元测试不触发会话提交
                 resourceToolSetFactory,
                 new com.doublez.pocketmindserver.ai.application.tool.A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory(objectMapper),
-                new com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor(chatMessageRepository, objectMapper)
+                new com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor(chatMessageRepository, objectMapper),
+                java.util.List.of(),
+                new com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties(null, null, null)
         );
 
         when(tenantSkillToolResolver.resolveForUser(anyLong(), anyString()))
@@ -170,7 +172,7 @@ class AiChatServicePauseTest {
                 .thenReturn(List.of());
 
         Sinks.Many<String> llmSink = Sinks.many().unicast().onBackpressureBuffer();
-        when(aiFailoverRouter.executeChatStream(anyString(), any())).thenReturn(llmSink.asFlux());
+        when(aiFailoverRouter.executeToolChatStream(anyString(), any())).thenReturn(llmSink.asFlux());
 
         List<ServerSentEvent<String>> events = new CopyOnWriteArrayList<>();
         Disposable disposable = aiChatService
@@ -220,7 +222,7 @@ class AiChatServicePauseTest {
                 .thenReturn(List.of());
 
         Sinks.Many<String> llmSink = Sinks.many().unicast().onBackpressureBuffer();
-        when(aiFailoverRouter.executeChatStream(anyString(), any())).thenReturn(llmSink.asFlux());
+        when(aiFailoverRouter.executeToolChatStream(anyString(), any())).thenReturn(llmSink.asFlux());
 
         List<ServerSentEvent<String>> events = new CopyOnWriteArrayList<>();
         Disposable disposable = aiChatService

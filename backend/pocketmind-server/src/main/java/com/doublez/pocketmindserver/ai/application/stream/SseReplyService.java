@@ -2,7 +2,10 @@ package com.doublez.pocketmindserver.ai.application.stream;
 
 import com.doublez.pocketmindserver.agui.AgUiEvent;
 import com.doublez.pocketmindserver.ai.application.tool.A2uiChoiceCardToolSet;
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.config.AiBeanNames;
+import com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties;
+import com.doublez.pocketmindserver.ai.observability.tool.ObservedToolCallback;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
 import com.doublez.pocketmindserver.ai.tool.skill.TenantSkillToolResolver;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageEntity;
@@ -19,6 +22,7 @@ import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.codec.ServerSentEvent;
@@ -59,6 +63,8 @@ public class SseReplyService {
     private final ResourceToolSet.ResourceToolSetFactory resourceToolSetFactory;
     private final A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory a2uiChoiceCardToolSetFactory;
     private final PersistingToolCallAdvisor persistingToolCallAdvisor;
+    private final List<ToolCallback> staticToolCallbacks;
+    private final AiObservabilityProperties observabilityProperties;
 
     @Value("classpath:prompts/chat/branch_alias_system.md")
     private Resource branchAliasSystemTemplate;
@@ -76,7 +82,9 @@ public class SseReplyService {
                            SessionCommitService sessionCommitService,
                            ResourceToolSet.ResourceToolSetFactory resourceToolSetFactory,
                            A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory a2uiChoiceCardToolSetFactory,
-                           PersistingToolCallAdvisor persistingToolCallAdvisor) {
+                           PersistingToolCallAdvisor persistingToolCallAdvisor,
+                           @Qualifier(AiBeanNames.STATIC_TOOL_CALLBACKS) List<ToolCallback> staticToolCallbacks,
+                           AiObservabilityProperties observabilityProperties) {
         this.aiFailoverRouter = aiFailoverRouter;
         this.chatMessageRepository = chatMessageRepository;
         this.chatStreamCancellationManager = chatStreamCancellationManager;
@@ -88,6 +96,8 @@ public class SseReplyService {
         this.resourceToolSetFactory = resourceToolSetFactory;
         this.a2uiChoiceCardToolSetFactory = a2uiChoiceCardToolSetFactory;
         this.persistingToolCallAdvisor = persistingToolCallAdvisor;
+        this.staticToolCallbacks = List.copyOf(staticToolCallbacks);
+        this.observabilityProperties = observabilityProperties;
     }
 
     public Flux<ServerSentEvent<String>> streamReply(long userId,
@@ -202,6 +212,7 @@ public class SseReplyService {
         ToolCallback[] a2uiChoiceCardCallbacks = a2uiChoiceCardToolSet.toToolCallbacks();
 
         List<ToolCallback> allCallbacks = new ArrayList<>();
+        allCallbacks.addAll(staticToolCallbacks);
         allCallbacks.addAll(Arrays.asList(memoryCallbacks));
         allCallbacks.addAll(Arrays.asList(resourceCallbacks));
         allCallbacks.addAll(Arrays.asList(a2uiChoiceCardCallbacks));
@@ -219,9 +230,9 @@ public class SseReplyService {
                 .map(AssistantMessage.ToolCall::id)
                 .collect(Collectors.toSet());
 
-        return aiFailoverRouter.executeChatStream(
+        return aiFailoverRouter.executeToolChatStream(
                 "streamReply",
-                client -> {
+                (client, markToolExecutionStarted) -> {
                     // 每次实际调用（含 AiFailoverRouter 的重试/降级）都生成新 key，
                     // 落库观察者据此按会话增量落库 TOOL_CALL/TOOL_RESULT、实时发工具事件。
                     String conversationKey = UUID.randomUUID().toString();
@@ -242,7 +253,7 @@ public class SseReplyService {
 
                     // 注入所有合并后的工具
                     if (!allCallbacks.isEmpty()) {
-                        requestSpec = requestSpec.toolCallbacks(allCallbacks.toArray(new ToolCallback[0]));
+                        requestSpec = requestSpec.tools(observeTools(allCallbacks, markToolExecutionStarted));
                         log.info("[tool] 对话请求注入工具: userId={}, toolCount={}", userId, allCallbacks.size());
                     } else {
                         log.info("[tool] 对话请求未注入任何工具: userId={}", userId);
@@ -251,6 +262,21 @@ public class SseReplyService {
                     return requestSpec.stream().content();
                 }
         );
+    }
+
+    private List<ToolCallback> observeTools(List<ToolCallback> callbacks, Runnable markToolExecutionStarted) {
+        AiObservabilityProperties.Tool tool = observabilityProperties.tool();
+        return callbacks.stream()
+                .map(callback -> new ObservedToolCallback(
+                        callback,
+                        markToolExecutionStarted,
+                        tool.enabled(),
+                        tool.logFullPayload(),
+                        tool.maxPayloadLength(),
+                        tool.logToolContext()
+                ))
+                .map(ToolCallback.class::cast)
+                .toList();
     }
 
     private AgUiEvent handlePausedTerminal(long userId,

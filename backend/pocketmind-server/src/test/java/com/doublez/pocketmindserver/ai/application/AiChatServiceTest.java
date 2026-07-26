@@ -10,7 +10,7 @@ import com.doublez.pocketmindserver.ai.application.retrieval.RetrievalOrchestrat
 import com.doublez.pocketmindserver.ai.application.stream.ChatSseEventFactory;
 import com.doublez.pocketmindserver.ai.application.stream.ChatStreamCancellationManager;
 import com.doublez.pocketmindserver.ai.application.stream.SseReplyService;
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmindserver.ai.tool.skill.TenantSkillToolResolver;
 import com.doublez.pocketmindserver.attachment.domain.vision.AttachmentVisionRepository;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageEntity;
@@ -123,7 +123,9 @@ class AiChatServiceTest {
                 null,  // SessionCommitService — 单元测试不触发会话提交
                 resourceToolSetFactory,
                 new com.doublez.pocketmindserver.ai.application.tool.A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory(new ObjectMapper()),
-                new com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor(chatMessageRepository, new ObjectMapper())
+                new com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor(chatMessageRepository, new ObjectMapper()),
+                java.util.List.of(),
+                new com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties(null, null, null)
         );
         service = new AiChatService(
                 chatSessionRepository,

@@ -60,12 +60,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
     // 双保险：禁止 SQL 初始化。
     "spring.sql.init.mode=never",
 
-    // 多厂商路由（业务侧）：提供 dummy 值让 contextLoads 能启动。
-    "pocketmind.ai.providers.routes.chat-primary=deepseek",
-    "pocketmind.ai.providers.routes.chat-secondary=deepseek",
-    "pocketmind.ai.providers.routes.chat-fallback=deepseek",
-    "pocketmind.ai.providers.routes.vision-primary=dashscope",
-
     // EmailServiceImpl 依赖：避免缺少 spring.mail.username 导致容器启动失败。
     "spring.mail.username=dummy@pocketmind.local",
 
@@ -78,13 +72,25 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
     // JinaReaderClient 依赖：避免缺少占位符导致容器启动失败。
     "spring.ai.alibaba.toolcalling.jinacrawler.api-key=jina_xxx",
 
-    "pocketmind.ai.providers.configs.deepseek.api-key=dummy",
-    "pocketmind.ai.providers.configs.deepseek.base-url=https://api.deepseek.com",
-    "pocketmind.ai.providers.configs.deepseek.model=deepseek-chat",
+    "pocketmind.ai.providers.deepseek.api=openai-completions",
+    "pocketmind.ai.providers.deepseek.api-key=dummy",
+    "pocketmind.ai.providers.deepseek.base-url=https://api.deepseek.com",
+    "pocketmind.ai.providers.deepseek.models[0].id=deepseek-chat",
+    "pocketmind.ai.providers.deepseek.models[0].capabilities[0]=TEXT",
+    "pocketmind.ai.providers.deepseek.models[0].priority=10",
+    "pocketmind.ai.providers.deepseek.models[0].context-window=65536",
+    "pocketmind.ai.providers.deepseek.models[0].max-output-tokens=8192",
 
-    "pocketmind.ai.providers.configs.dashscope.api-key=dummy",
-    "pocketmind.ai.providers.configs.dashscope.base-url=https://dashscope.aliyuncs.com/compatible-mode",
-    "pocketmind.ai.providers.configs.dashscope.model=qwen3.5-plus"
+    "pocketmind.ai.providers.dashscope.api=openai-completions",
+    "pocketmind.ai.providers.dashscope.api-key=dummy",
+    "pocketmind.ai.providers.dashscope.base-url=https://dashscope.aliyuncs.com/compatible-mode",
+    "pocketmind.ai.providers.dashscope.models[0].id=qwen3.5-plus",
+    "pocketmind.ai.providers.dashscope.models[0].capabilities[0]=TEXT",
+    "pocketmind.ai.providers.dashscope.models[0].capabilities[1]=VISION",
+    "pocketmind.ai.providers.dashscope.models[0].capabilities[2]=TOOL_CALLING",
+    "pocketmind.ai.providers.dashscope.models[0].priority=20",
+    "pocketmind.ai.providers.dashscope.models[0].context-window=131072",
+    "pocketmind.ai.providers.dashscope.models[0].max-output-tokens=8192"
 })
 class PocketmindServerApplicationTests {
 

@@ -1,7 +1,7 @@
 package com.doublez.pocketmindserver.memory.application;
 
 import com.doublez.pocketmindserver.ai.application.embedding.EmbeddingService;
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmindserver.context.application.SessionCommitResult;
 import com.doublez.pocketmindserver.context.domain.ContextUri;
 import com.doublez.pocketmindserver.memory.domain.MemoryEvidence;

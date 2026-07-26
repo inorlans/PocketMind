@@ -1,6 +1,6 @@
 package com.doublez.pocketmindserver.ai.application;
 
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmind.common.web.ApiCode;
 import com.doublez.pocketmind.common.web.BusinessException;
 import org.springframework.beans.factory.annotation.Value;
@@ -101,4 +101,3 @@ public class VisionService {
         }
     }
 }
-

@@ -6,6 +6,7 @@ import com.doublez.pocketmindserver.chat.domain.message.ChatMessageRepository;
 import com.doublez.pocketmindserver.chat.domain.message.ChatRole;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
@@ -34,8 +35,7 @@ import java.util.concurrent.ConcurrentMap;
  *
  * 挂在自动注册的 ToolCallingAdvisor（order = HIGHEST_PRECEDENCE + 300）之后，是 Spring AI 2.0
  * 官方推荐的"循环内观察者"写法：同一个 advisor 同时实现 CallAdvisor/StreamAdvisor，天然覆盖
- * .call() 和 .stream() 两条路径。旧实现继承 ToolCallAdvisor 覆写
- * doGetNextInstructionsForToolCall，那个钩子只在阻塞调用路径触发，流式路径永远走不到。
+ * .call() 和 .stream() 两条路径。
  *
  * 调用方必须通过 .advisors(a -> a.param(...)) 挂载 CTX_CONVERSATION_KEY/CTX_USER_ID/CTX_SESSION_UUID，
  * 否则视为无需落库的场景（比如没有会话上下文的一次性调用），直接放行不做任何事。
@@ -99,7 +99,7 @@ public class PersistingToolCallAdvisor implements CallAdvisor, StreamAdvisor {
     }
 
     @Override
-    public Flux<ChatClientResponse> adviseStream(ChatClientRequest chatClientRequest, StreamAdvisorChain chain) {
+    public Flux<ChatClientResponse> adviseStream(@NonNull ChatClientRequest chatClientRequest, StreamAdvisorChain chain) {
         persistNewMessages(chatClientRequest);
         return chain.nextStream(chatClientRequest);
     }

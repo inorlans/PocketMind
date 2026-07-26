@@ -20,22 +20,6 @@ spring:
     username: your_username # 替换为你的 RabbitMQ 用户名
     password: your_password # 替换为你的 RabbitMQ 密码
   ai:
-    tools:
-      observations:
-        include-content: true
-    chat:
-      client:
-        observations:
-          include-input: true
-      observations:
-        include-prompt: true
-        include-completion: true
-    openai:
-      api-key: your_api_key # 替换为你的 API Key
-      base-url: your_base_url # 替换为你的 Base URL 不需要 /v1
-      chat:
-        options:
-          model: your_model_name # 替换为你使用的模型名称
     alibaba:
       toolcalling:
         jinacrawler:
@@ -51,17 +35,72 @@ mybatis-plus:
     map-underscore-to-camel-case: true
 
 pocketmind:
+  ai:
+    http:
+      connect-timeout-ms: 30000
+      read-timeout-ms: 180000
+      max-retries: 2
+    compaction:
+      enabled: false
+      reserve-tokens: 16384
+      keep-recent-tokens: 20000
+    providers:
+      deepseek:
+        api: openai-completions
+        # com.openai 官方 SDK 直接在 base-url 后拼 /chat/completions，不会自动补 /v1，必须显式带上
+        base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com/v1}
+        api-key: ${DEEPSEEK_API_KEY}
+        models:
+          - id: ${DEEPSEEK_MODEL:deepseek-v4-flash}
+            capabilities: [TEXT, TOOL_CALLING]
+            priority: 10
+            context-window: ${DEEPSEEK_CONTEXT_WINDOW:65536}
+            max-output-tokens: ${DEEPSEEK_MAX_OUTPUT_TOKENS:8192}
+      dashscope:
+        api: openai-completions
+        base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+        api-key: ${DASHSCOPE_API_KEY}
+        models:
+          - id: ${DASHSCOPE_MODEL:qwen3.5-flash}
+            capabilities: [TEXT, VISION, TOOL_CALLING]
+            priority: 20
+            context-window: ${DASHSCOPE_CONTEXT_WINDOW:131072}
+            max-output-tokens: ${DASHSCOPE_MAX_OUTPUT_TOKENS:8192}
+      # 按需启用 Anthropic:
+      # anthropic:
+      #   api: anthropic-messages
+      #   base-url: ${ANTHROPIC_BASE_URL:https://api.anthropic.com}
+      #   api-key: ${ANTHROPIC_API_KEY}
+      #   models:
+      #     - id: ${ANTHROPIC_MODEL:claude-sonnet-4-5}
+      #       capabilities: [TEXT, VISION, TOOL_CALLING]
+      #       priority: 30
+      #       context-window: ${ANTHROPIC_CONTEXT_WINDOW:200000}
+      #       max-output-tokens: ${ANTHROPIC_MAX_OUTPUT_TOKENS:16384}
+    embedding:
+      provider: dashscope
+      model: text-embedding-v3
+      dimensions: 1024
+    tools:
+      enabled: false
+    observability:
+      langfuse:
+        enabled: false
+        http-body-capture-enabled: false
+        log-full-payload: false
+        max-payload-length: 4000
+      chat:
+        simple-logger-enabled: false
+      tool:
+        enabled: false
+        log-full-payload: false
+        max-payload-length: 1200
+        log-tool-context: false
   jwt:
     secret: kjW0F9ieDxbd94LOdqQMRIFUjbzJt8/U33WltGqYD4A=
     user-id-claim: ${POCKETMIND_JWT_USER_ID_CLAIM:userId}
     leeway-seconds: ${POCKETMIND_JWT_LEEWAY_SECONDS:5}
     token-ttl-seconds: ${POCKETMIND_JWT_TOKEN_TTL_SECONDS:86400}
-  observability:
-    chat-client-simple-logger-enabled: true
-    tool:
-      log-full-payload: false
-      max-payload-length: 1200
-      log-tool-context: true
   resource:
     catalog:
       # catalog 未命中时，是否回读 resource_records 做降级召回

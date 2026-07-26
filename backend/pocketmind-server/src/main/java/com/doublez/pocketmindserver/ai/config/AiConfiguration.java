@@ -1,42 +1,21 @@
 package com.doublez.pocketmindserver.ai.config;
 
 import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
-import com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties;
-import com.doublez.pocketmindserver.ai.observability.langfuse.AiLangfuseHttpBodyCaptureInterceptor;
-import com.doublez.pocketmindserver.ai.observability.langfuse.LangfuseChatObservationAdvisor;
-import com.doublez.pocketmindserver.ai.observability.tool.ObservedToolCallback;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageRepository;
-import com.doublez.pocketmind.common.web.ApiCode;
-import com.doublez.pocketmind.common.web.BusinessException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import io.micrometer.observation.ObservationRegistry;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
-import org.springframework.ai.chat.client.advisor.ToolCallAdvisor;
-import org.springframework.ai.openai.OpenAiChatModel;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.document.MetadataMode;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
-import org.springframework.ai.document.MetadataMode;
-import org.springframework.ai.model.tool.ToolCallingManager;
-import org.springframework.ai.tool.ToolCallback;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.Ordered;
-import org.springframework.http.HttpStatus;
-import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.util.StringUtils;
+
 import java.time.Duration;
 import java.util.Objects;
-import java.util.ArrayList;
-import java.util.List;
 
 /**
- * AI 模块配置
- * 配置 ChatClient Bean 用于 AI 服务
+ * AI 公共 Bean 配置。
  */
 @Configuration
 public class AiConfiguration {
@@ -49,412 +28,48 @@ public class AiConfiguration {
         this.objectMapper = objectMapper;
     }
 
-    /**
-        * 启动期校验：vision 的降级链路必须成对配置。
-     */
-    @Bean
-    public SmartInitializingSingleton aiProvidersStartupValidator(AiProvidersProperties providers) {
-        return () -> {
-            validateChatFailoverRoutes(providers);
-            validateVisionFailoverRoutes(providers);
-        };
-    }
-
-    private void validateChatFailoverRoutes(AiProvidersProperties providers) {
-        if (providers == null || providers.routes() == null) {
-            return;
-        }
-
-        boolean hasChatPrimary = StringUtils.hasText(providers.routes().chatPrimary());
-        if (!hasChatPrimary) {
-            throw new BusinessException(
-                    ApiCode.INTERNAL_ERROR,
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "必须配置 " + AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX + "." + AiProviderRouteKeys.CHAT_PRIMARY
-            );
-        }
-
-        String chatSecondary = providers.routes().chatSecondary();
-        String chatFallback = providers.routes().chatFallback();
-
-        boolean hasChatSecondary = StringUtils.hasText(chatSecondary);
-        boolean hasChatFallback = StringUtils.hasText(chatFallback);
-
-        // chat 链路：允许只配置 secondary（主 -> 次），不强制要求 fallback。
-        if (!hasChatSecondary && hasChatFallback) {
-            throw new BusinessException(
-                    ApiCode.INTERNAL_ERROR,
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                "chat-fallback 不能单独配置：请同时配置 chat-secondary，或仅配置 chat-secondary"
-            );
-        }
-
-        // 若配置了链路，则确保 config 合法。
-        if (hasChatSecondary) {
-            providers.resolveConfig(AiClientId.CHAT_SECONDARY);
-            if (hasChatFallback) {
-                providers.resolveConfig(AiClientId.CHAT_FALLBACK);
-            }
-        }
-    }
-
-    private void validateVisionFailoverRoutes(AiProvidersProperties providers) {
-        if (providers == null || providers.routes() == null) {
-            return;
-        }
-
-        boolean hasVisionPrimary = StringUtils.hasText(providers.routes().visionPrimary());
-        if (!hasVisionPrimary) {
-            throw new BusinessException(
-                    ApiCode.INTERNAL_ERROR,
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "必须配置 " + AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX + "." + AiProviderRouteKeys.VISION_PRIMARY
-            );
-        }
-
-        String visionSecondary = providers.routes().visionSecondary();
-        String visionFallback = providers.routes().visionFallback();
-
-        boolean hasVisionSecondary = StringUtils.hasText(visionSecondary);
-        boolean hasVisionFallback = StringUtils.hasText(visionFallback);
-
-        // vision 链路：允许只配置 secondary（主 -> 次），不强制要求 fallback。
-        if (!hasVisionSecondary && hasVisionFallback) {
-            throw new BusinessException(
-                    ApiCode.INTERNAL_ERROR,
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                AiProviderRouteKeys.VISION_FALLBACK + " 不能单独配置：请同时配置 " + AiProviderRouteKeys.VISION_SECONDARY + "，或仅配置 " + AiProviderRouteKeys.VISION_SECONDARY
-            );
-        }
-
-        // 若配置了链路，则确保 providerKey 存在且 config 合法。
-        if (hasVisionSecondary) {
-            providers.resolveConfig(AiClientId.VISION_SECONDARY);
-            if (hasVisionFallback) {
-                providers.resolveConfig(AiClientId.VISION_FALLBACK);
-            }
-        }
-    }
-
-    // region ChatModel
-
-    @Bean(AiBeanNames.CHAT_PRIMARY_MODEL)
-    public OpenAiChatModel primaryChatModel(AiProvidersProperties providers,
-                                            AiHttpClientProperties httpClientProperties,
-                                            AiObservabilityProperties observabilityProperties,
-                                            ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.CHAT_PRIMARY), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    @Bean(AiBeanNames.CHAT_SECONDARY_MODEL)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.CHAT_SECONDARY)
-    public OpenAiChatModel secondaryChatModel(AiProvidersProperties providers,
-                                              AiHttpClientProperties httpClientProperties,
-                                              AiObservabilityProperties observabilityProperties,
-                                              ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.CHAT_SECONDARY), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    @Bean(AiBeanNames.CHAT_FALLBACK_MODEL)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.CHAT_FALLBACK)
-    public OpenAiChatModel fallbackChatModel(AiProvidersProperties providers,
-                                             AiHttpClientProperties httpClientProperties,
-                                             AiObservabilityProperties observabilityProperties,
-                                             ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.CHAT_FALLBACK), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    @Bean(AiBeanNames.VISION_PRIMARY_MODEL)
-    public OpenAiChatModel visionChatModel(AiProvidersProperties providers,
-                                           AiHttpClientProperties httpClientProperties,
-                                           AiObservabilityProperties observabilityProperties,
-                                           ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.VISION_PRIMARY), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    // region Vision failover chain (optional)
-
-    @Bean(AiBeanNames.VISION_SECONDARY_MODEL)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.VISION_SECONDARY)
-    public OpenAiChatModel visionSecondaryChatModel(AiProvidersProperties providers,
-                                                    AiHttpClientProperties httpClientProperties,
-                                                    AiObservabilityProperties observabilityProperties,
-                                                    ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.VISION_SECONDARY), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    @Bean(AiBeanNames.VISION_FALLBACK_MODEL)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.VISION_FALLBACK)
-    public OpenAiChatModel visionFallbackChatModel(AiProvidersProperties providers,
-                                                   AiHttpClientProperties httpClientProperties,
-                                                   AiObservabilityProperties observabilityProperties,
-                                                   ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.VISION_FALLBACK), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    @Bean(AiBeanNames.IMAGE_MODEL)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.IMAGE)
-    public OpenAiChatModel imageChatModel(AiProvidersProperties providers,
-                                          AiHttpClientProperties httpClientProperties,
-                                          AiObservabilityProperties observabilityProperties,
-                                          ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.IMAGE), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    @Bean(AiBeanNames.AUDIO_MODEL)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.AUDIO)
-    public OpenAiChatModel audioChatModel(AiProvidersProperties providers,
-                                          AiHttpClientProperties httpClientProperties,
-                                          AiObservabilityProperties observabilityProperties,
-                                          ObservationRegistry observationRegistry) {
-        return buildChatModel(providers.resolveConfig(AiClientId.AUDIO), httpClientProperties, observabilityProperties, observationRegistry);
-    }
-
-    private OpenAiChatModel buildChatModel(AiProvidersProperties.ProviderConfig config,
-                                           AiHttpClientProperties httpClientProperties,
-                                           AiObservabilityProperties observabilityProperties,
-                                           ObservationRegistry observationRegistry) {
-        Objects.requireNonNull(config, "config");
-
-        OpenAiChatOptions options = OpenAiChatOptions.builder()
-                .model(config.model())
-                .baseUrl(config.baseUrl())
-                .apiKey(config.apiKey())
-                .timeout(Duration.ofMillis(httpClientProperties.readTimeoutMs()))
-                .build();
-
-        OpenAiChatModel.Builder modelBuilder = OpenAiChatModel.builder()
-                .options(options)
-                .toolCallingManager(ToolCallingManager.builder().build())
-                .observationRegistry(observationRegistry)
-                .httpClientBuilderCustomizer(httpBuilder ->
-                        httpBuilder.timeout(Duration.ofMillis(httpClientProperties.readTimeoutMs())));
-
-        if (observabilityProperties != null
-            && observabilityProperties.langfuse() != null
-            && observabilityProperties.langfuse().enabled()
-            && observabilityProperties.langfuse().httpBodyCaptureEnabled()) {
-            modelBuilder.httpClientBuilderCustomizer(httpBuilder -> httpBuilder.interceptor(
-                    new AiLangfuseHttpBodyCaptureInterceptor(
-                            observabilityProperties.langfuse().logFullPayload(),
-                            observabilityProperties.langfuse().maxPayloadLength()
-                    )));
-        }
-
-        return modelBuilder.build();
-    }
-
-    // region ChatClient（多角色）
-
-    // region EmbeddingModel
-
     @Bean(AiBeanNames.EMBEDDING_MODEL)
     @ConditionalOnProperty(prefix = "pocketmind.ai.embedding", name = "provider")
-    public OpenAiEmbeddingModel embeddingModel(AiProvidersProperties providers,
-                                               EmbeddingProperties embeddingProperties,
-                                               AiHttpClientProperties httpClientProperties,
-                                               ObservationRegistry observationRegistry) {
-        AiProvidersProperties.ProviderConfig providerCfg = providers.configs().get(embeddingProperties.provider());
-        Objects.requireNonNull(providerCfg,
-                "embedding.provider='" + embeddingProperties.provider() + "' 在 providers.configs 中不存在");
+    public OpenAiEmbeddingModel embeddingModel(
+            AiProperties properties,
+            EmbeddingProperties embeddingProperties,
+            AiHttpClientProperties httpProperties,
+            ObservationRegistry observationRegistry) {
+        AiProperties.ProviderConfig provider = properties.providers().get(embeddingProperties.provider());
+        Objects.requireNonNull(
+                provider,
+                "embedding.provider='" + embeddingProperties.provider() + "' 在 pocketmind.ai.providers 中不存在"
+        );
+        if (provider.api() != AiProperties.Api.OPENAI_COMPLETIONS) {
+            throw new IllegalStateException("embedding.provider 必须使用 openai-completions 协议");
+        }
 
+        Duration connectTimeout = Duration.ofMillis(httpProperties.connectTimeoutMs());
+        Duration readTimeout = Duration.ofMillis(httpProperties.readTimeoutMs());
         OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder()
                 .model(embeddingProperties.model())
                 .dimensions(embeddingProperties.dimensions())
-                .baseUrl(providerCfg.baseUrl())
-                .apiKey(providerCfg.apiKey())
-                .timeout(Duration.ofMillis(httpClientProperties.readTimeoutMs()))
+                .baseUrl(provider.baseUrl())
+                .apiKey(provider.apiKey())
+                .timeout(readTimeout)
+                .maxRetries(httpProperties.maxRetries())
                 .build();
 
         return OpenAiEmbeddingModel.builder()
                 .metadataMode(MetadataMode.EMBED)
                 .options(options)
                 .observationRegistry(observationRegistry)
-                .httpClientBuilderCustomizer(builder ->
-                        builder.timeout(Duration.ofMillis(httpClientProperties.readTimeoutMs())))
+                .httpClientBuilderCustomizer(http -> http.timeout(com.openai.core.Timeout.builder()
+                        .connect(connectTimeout)
+                        .read(readTimeout)
+                        .write(readTimeout)
+                        .request(readTimeout)
+                        .build()))
                 .build();
     }
 
-    // endregion
-
-    // region ChatClient（多角色）
-
-    @Bean(AiBeanNames.CHAT_PRIMARY_CLIENT)
-    public ChatClient primaryChatClient(@Qualifier(AiBeanNames.CHAT_PRIMARY_MODEL) OpenAiChatModel primaryChatModel,
-                                        AiProvidersProperties providers,
-                                        JsonMapper aiJsonMapper,
-                                        AiObservabilityProperties observabilityProperties,
-                                        List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.CHAT_PRIMARY, primaryChatModel, providers.resolveConfig(AiClientId.CHAT_PRIMARY).model(), aiJsonMapper,
-            observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.CHAT_SECONDARY_CLIENT)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.CHAT_SECONDARY)
-    public ChatClient secondaryChatClient(@Qualifier(AiBeanNames.CHAT_SECONDARY_MODEL) OpenAiChatModel secondaryChatModel,
-                                          AiProvidersProperties providers,
-                                          JsonMapper aiJsonMapper,
-                                          AiObservabilityProperties observabilityProperties,
-                                          List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.CHAT_SECONDARY, secondaryChatModel, providers.resolveConfig(AiClientId.CHAT_SECONDARY).model(), aiJsonMapper,
-            observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.CHAT_FALLBACK_CLIENT)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.CHAT_FALLBACK)
-    public ChatClient fallbackChatClient(@Qualifier(AiBeanNames.CHAT_FALLBACK_MODEL) OpenAiChatModel fallbackChatModel,
-                                         AiProvidersProperties providers,
-                                         JsonMapper aiJsonMapper,
-                                         AiObservabilityProperties observabilityProperties,
-                                         List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.CHAT_FALLBACK, fallbackChatModel, providers.resolveConfig(AiClientId.CHAT_FALLBACK).model(), aiJsonMapper,
-            observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.VISION_PRIMARY_CLIENT)
-    public ChatClient visionChatClient(@Qualifier(AiBeanNames.VISION_PRIMARY_MODEL) OpenAiChatModel visionChatModel,
-                                       AiProvidersProperties providers,
-                                       JsonMapper aiJsonMapper,
-                                       AiObservabilityProperties observabilityProperties,
-                                       List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.VISION_PRIMARY, visionChatModel, providers.resolveConfig(AiClientId.VISION_PRIMARY).model(), aiJsonMapper,
-                observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.VISION_SECONDARY_CLIENT)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.VISION_SECONDARY)
-        public ChatClient visionSecondaryChatClient(@Qualifier(AiBeanNames.VISION_SECONDARY_MODEL) OpenAiChatModel visionSecondaryModel,
-                                                AiProvidersProperties providers,
-                                                JsonMapper aiJsonMapper,
-                                                AiObservabilityProperties observabilityProperties,
-                                                List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.VISION_SECONDARY, visionSecondaryModel, providers.resolveConfig(AiClientId.VISION_SECONDARY).model(), aiJsonMapper,
-            observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.VISION_FALLBACK_CLIENT)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.VISION_FALLBACK)
-    public ChatClient visionFallbackChatClient(@Qualifier(AiBeanNames.VISION_FALLBACK_MODEL) OpenAiChatModel chatModel,
-                                               AiProvidersProperties providers,
-                                               JsonMapper aiJsonMapper,
-                                               AiObservabilityProperties observabilityProperties,
-                                               List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.VISION_FALLBACK, chatModel, providers.resolveConfig(AiClientId.VISION_FALLBACK).model(), aiJsonMapper, observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.IMAGE_CLIENT)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.IMAGE)
-    public ChatClient imageChatClient(@Qualifier(AiBeanNames.IMAGE_MODEL) OpenAiChatModel imageChatModel,
-                                      AiProvidersProperties providers,
-                                      JsonMapper aiJsonMapper,
-                                      AiObservabilityProperties observabilityProperties,
-                                      List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.IMAGE, imageChatModel, providers.resolveConfig(AiClientId.IMAGE).model(), aiJsonMapper,
-            observabilityProperties, toolCallbacks);
-    }
-
-    @Bean(AiBeanNames.AUDIO_CLIENT)
-    @ConditionalOnProperty(prefix = AiProviderRouteKeys.PROVIDERS_ROUTES_PREFIX, name = AiProviderRouteKeys.AUDIO)
-    public ChatClient audioChatClient(@Qualifier(AiBeanNames.AUDIO_MODEL) OpenAiChatModel audioChatModel,
-                                      AiProvidersProperties providers,
-                                      JsonMapper aiJsonMapper,
-                                      AiObservabilityProperties observabilityProperties,
-                                      List<ToolCallback> toolCallbacks) {
-        return buildChatClient(AiClientId.AUDIO, audioChatModel, providers.resolveConfig(AiClientId.AUDIO).model(), aiJsonMapper,
-            observabilityProperties, toolCallbacks);
-    }
-
-    private ChatClient buildChatClient(AiClientId clientId,
-                                       OpenAiChatModel chatModel,
-                                       String modelName,
-                                       JsonMapper aiJsonMapper,
-                                       AiObservabilityProperties observabilityProperties,
-                                       List<ToolCallback> toolCallbacks) {
-        ChatClient.Builder builder = ChatClient.builder(chatModel);
-
-        List<ToolCallback> selectedToolCallbacks = filterToolCallbacksForClient(clientId, toolCallbacks);
-
-        // 1) Langfuse 展示适配（业务侧独立开关，禁止使用 demo 配置）。
-        if (observabilityProperties.langfuse().enabled()) {
-            builder.defaultAdvisors(new LangfuseChatObservationAdvisor(aiJsonMapper));
-        }
-
-        // 2) 工具调用：默认 tool advisor，以及独立的落库观察者 advisor。
-        //    注意：只有在存在 tool callback 时才挂载，避免无工具场景引入额外复杂度。
-        if (!selectedToolCallbacks.isEmpty()) {
-            ToolCallAdvisor toolCallAdvisor = ToolCallAdvisor.builder()
-                    .toolCallingManager(ToolCallingManager.builder().build())
-                    .build();
-            builder.defaultAdvisors(toolCallAdvisor, persistingToolCallAdvisor());
-        }
-
-        // 3) ChatClient 调试日志。
-        if (observabilityProperties.chat().simpleLoggerEnabled()) {
-            builder.defaultAdvisors(new SimpleLoggerAdvisor());
-        }
-
-        // 4) 默认工具回调：如果业务侧注册 ToolCallback，则默认启用（并按开关做观测包装）。
-        if (!selectedToolCallbacks.isEmpty()) {
-            builder.defaultToolCallbacks(wrapToolCallbacks(selectedToolCallbacks, observabilityProperties, modelName));
-        }
-
-        return builder.build();
-    }
-
-    private List<ToolCallback> filterToolCallbacksForClient(AiClientId clientId, List<ToolCallback> toolCallbacks) {
-        if (toolCallbacks == null || toolCallbacks.isEmpty()) {
-            return List.of();
-        }
-        if (clientId == null) {
-            return List.of();
-        }
-
-        // 视觉链路不提供工具；对话链路提供 Skills/FileSystem/Shell 三类工具。
-        // 当前工程工具来源（AiToolsConfiguration）就是这三类，因此对话侧直接启用全部 ToolCallback 即可。
-        if (clientId.isVision()) {
-            return List.of();
-        }
-        if (clientId.isChat()) {
-            return toolCallbacks;
-        }
-
-        // 其他类型默认不启用工具（如 image/audio）。
-        return List.of();
-    }
-
-    // endregion
-
-    /**
-     * 工具调用循环内的落库观察者：同时支持 .call() 和 .stream()，与 buildToolCallAdvisor()
-     * 返回的工具执行 advisor 相互独立，挂载顺序由各自 order 决定，不需要手动排列。
-     */
     @Bean
     public PersistingToolCallAdvisor persistingToolCallAdvisor() {
         return new PersistingToolCallAdvisor(chatMessageRepository, objectMapper);
     }
-
-    private ToolCallback[] wrapToolCallbacks(List<ToolCallback> callbacks,
-                                             AiObservabilityProperties observabilityProperties,
-                                             String modelName) {
-        List<ToolCallback> result = new ArrayList<>(callbacks.size());
-        boolean enabled = observabilityProperties.tool().enabled();
-        for (ToolCallback callback : callbacks) {
-            if (callback == null) {
-                continue;
-            }
-            if (!enabled) {
-                result.add(callback);
-                continue;
-            }
-            result.add(new ObservedToolCallback(
-                    callback,
-                    modelName,
-                    observabilityProperties.tool().logFullPayload(),
-                    observabilityProperties.tool().maxPayloadLength(),
-                    observabilityProperties.tool().logToolContext()
-            ));
-        }
-        return result.toArray(new ToolCallback[0]);
-    }
-
 }

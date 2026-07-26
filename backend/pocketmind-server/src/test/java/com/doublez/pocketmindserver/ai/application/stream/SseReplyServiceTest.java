@@ -1,7 +1,7 @@
 package com.doublez.pocketmindserver.ai.application.stream;
 
 import com.doublez.pocketmindserver.agui.AgUiEventEncoder;
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
 import com.doublez.pocketmindserver.ai.tool.skill.TenantSkillToolResolver;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageRepository;
@@ -53,7 +53,9 @@ class SseReplyServiceTest {
                 resourceToolSetFactory,
                 new com.doublez.pocketmindserver.ai.application.tool.A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory(
                         new com.fasterxml.jackson.databind.ObjectMapper()),
-                new PersistingToolCallAdvisor(chatMessageRepository, new com.fasterxml.jackson.databind.ObjectMapper())
+                new PersistingToolCallAdvisor(chatMessageRepository, new com.fasterxml.jackson.databind.ObjectMapper()),
+                java.util.List.of(),
+                new com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties(null, null, null)
         );
 
         UUID result = ReflectionTestUtils.invokeMethod(

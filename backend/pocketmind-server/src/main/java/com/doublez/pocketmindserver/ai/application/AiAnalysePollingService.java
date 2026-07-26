@@ -2,7 +2,7 @@ package com.doublez.pocketmindserver.ai.application;
 
 import com.doublez.pocketmindserver.ai.api.dto.AiAnalyseAcceptRequest;
 import com.doublez.pocketmindserver.ai.api.dto.AiAnalysePollingResult;
-import com.doublez.pocketmindserver.ai.config.AiFailoverRouter;
+import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
 import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
 import com.doublez.pocketmindserver.note.domain.note.NoteEntity;
 import com.doublez.pocketmindserver.note.domain.note.NoteRepository;
@@ -313,4 +313,3 @@ public class AiAnalysePollingService {
     }
 
 }
-

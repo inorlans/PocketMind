@@ -17,13 +17,14 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 工具调用观测包装器。
- * 说明：该包装器不改变工具输出内容，只做日志与 span 属性增强。
+ * 不改变工具输出;调用前同时标记本轮已产生工具副作用,供流式降级保护使用。
  */
 @Slf4j
 public class ObservedToolCallback implements ToolCallback {
 
     private final ToolCallback delegate;
-    private final String modelName;
+    private final Runnable beforeCall;
+    private final boolean enabled;
     private final boolean logFullPayload;
     private final int maxPayloadLength;
     private final boolean logToolContext;
@@ -31,12 +32,14 @@ public class ObservedToolCallback implements ToolCallback {
     private static final int MAX_TRACKED_CONVERSATIONS = 200;
 
     public ObservedToolCallback(ToolCallback delegate,
-                               String modelName,
+                               Runnable beforeCall,
+                               boolean enabled,
                                boolean logFullPayload,
                                int maxPayloadLength,
                                boolean logToolContext) {
         this.delegate = delegate;
-        this.modelName = modelName;
+        this.beforeCall = beforeCall;
+        this.enabled = enabled;
         this.logFullPayload = logFullPayload;
         this.maxPayloadLength = maxPayloadLength;
         this.logToolContext = logToolContext;
@@ -63,6 +66,11 @@ public class ObservedToolCallback implements ToolCallback {
     }
 
     private String observe(String toolInput, ToolContext toolContext) {
+        beforeCall.run();
+        if (!enabled) {
+            return delegate.call(toolInput, toolContext == null ? new ToolContext(Map.of()) : toolContext);
+        }
+
         String toolName = getToolDefinition() != null ? getToolDefinition().name() : "unknown";
         String traceId = MDC.get("traceId");
         String conversationKey = buildConversationKey(traceId);
@@ -77,8 +85,6 @@ public class ObservedToolCallback implements ToolCallback {
         LangfuseSpanWriter.trySetMetadata("tool", toolName);
         LangfuseSpanWriter.trySetMetadata("tool_context_summary", contextPayload);
         LangfuseSpanWriter.trySetMetadata("round", state.toolRounds + 1L);
-        LangfuseSpanWriter.trySetMetadata("model", modelName == null ? "" : modelName);
-
         if (logToolContext) {
             log.debug("tool.start traceId={} tool={} round={} input={} contextSummary={}",
                     traceId,
