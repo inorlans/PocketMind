@@ -48,7 +48,12 @@ ChatService chatService(Ref ref) {
 /// 兜底(把提交当新用户消息发出去);这里只留一个可被 debug 预览页覆盖的挂点,
 /// 用来在不接真实后端的情况下验证"提交后锁定"的交互闭环。
 @riverpod
-void Function(String surfaceId, Map<String, dynamic> dataModel)?
+void Function(
+  String surfaceId,
+  String? actionName,
+  Map<String, dynamic>? actionContext,
+  Map<String, dynamic> dataModel,
+)?
 a2uiCardSubmitHandler(Ref ref) => null;
 
 // 流数据 Providers（UI 持久化驱动）

@@ -54,12 +54,19 @@ class ChatMessageBubble extends ConsumerWidget {
         final injected = ref.watch(a2uiCardSubmitHandlerProvider);
         final onSubmitted =
             injected ??
-            (String surfaceId, Map<String, dynamic> dataModel) {
+            (
+              String surfaceId,
+              String? actionName,
+              Map<String, dynamic>? actionContext,
+              Map<String, dynamic> dataModel,
+            ) {
               ref
                   .read(chatSendProvider(sessionUuid).notifier)
                   .send(
                     jsonEncode({
                       'surfaceId': surfaceId,
+                      'actionName': ?actionName,
+                      'actionContext': ?actionContext,
                       'dataModel': dataModel,
                     }),
                     showPendingBubble: false,
@@ -493,11 +500,18 @@ Map<String, dynamic>? _tryParseToolData(String content) {
 /// TextField/CheckBox)都没有只读/禁用的 schema 属性,组件本身没法进入只读态,
 /// 只能在外层拦截。未锁定时,[onSubmitted] 会在用户触发一次 `event` 提交后
 /// 收到该 surface 当前的完整 dataModel(通过 [DataModel.getValue] 读根路径
-/// 取整份快照,而不是解析 [SurfaceController.onSubmit] 内部的事件负载)。
+/// 取整份快照),以及从 [SurfaceController.onSubmit] 事件负载里解析出的
+/// `action.name`/`action.context`(genui 报错消息没有 action,这两个字段
+/// 会是 null)。
 class A2uiCardMessage extends StatefulWidget {
   final List<A2uiMessage> operations;
   final Map<String, dynamic>? lockedDataModel;
-  final void Function(String surfaceId, Map<String, dynamic> dataModel)?
+  final void Function(
+    String surfaceId,
+    String? actionName,
+    Map<String, dynamic>? actionContext,
+    Map<String, dynamic> dataModel,
+  )?
   onSubmitted;
 
   const A2uiCardMessage({
@@ -531,12 +545,22 @@ class _A2uiCardMessageState extends State<A2uiCardMessage> {
         UpdateDataModel(surfaceId: _surfaceId, value: lockedDataModel),
       );
     } else if (widget.onSubmitted != null) {
-      _submitSubscription = _controller.onSubmit.listen((_) {
+      _submitSubscription = _controller.onSubmit.listen((message) {
         final dataModel = _controller.store
             .getDataModel(_surfaceId)
             .getValue<Map<String, Object?>>(DataPath.root);
+        final interactionParts = message.parts.uiInteractionParts;
+        final action = interactionParts.isEmpty
+            ? null
+            : (jsonDecode(interactionParts.first.interaction)
+                    as Map<String, dynamic>)['action']
+                as Map<String, dynamic>?;
         widget.onSubmitted!(
           _surfaceId,
+          action?['name'] as String?,
+          action == null
+              ? null
+              : Map<String, dynamic>.from(action['context'] as Map? ?? {}),
           Map<String, dynamic>.from(dataModel ?? {}),
         );
       });

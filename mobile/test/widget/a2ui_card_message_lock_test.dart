@@ -94,7 +94,7 @@ void main() {
         _wrap(
           A2uiCardMessage(
             operations: _cardOperations(),
-            onSubmitted: (_, __) => submittedCount++,
+            onSubmitted: (_, _, _, _) => submittedCount++,
           ),
         ),
       );
@@ -112,35 +112,44 @@ void main() {
       expect(submittedCount, 0, reason: 'functionCall 应该本地处理,不往返触发提交');
     });
 
-    testWidgets('未锁定:选方向后点提交(event),触发 onSubmitted 并带上完整 dataModel', (
-      tester,
-    ) async {
-      String? gotSurfaceId;
-      Map<String, dynamic>? gotDataModel;
-      await tester.pumpWidget(
-        _wrap(
-          A2uiCardMessage(
-            operations: _cardOperations(),
-            onSubmitted: (surfaceId, dataModel) {
-              gotSurfaceId = surfaceId;
-              gotDataModel = dataModel;
-            },
+    testWidgets(
+      '未锁定:选方向后点提交(event),触发 onSubmitted 并带上 actionName/actionContext/完整 dataModel',
+      (tester) async {
+        String? gotSurfaceId;
+        String? gotActionName;
+        Map<String, dynamic>? gotActionContext;
+        Map<String, dynamic>? gotDataModel;
+        await tester.pumpWidget(
+          _wrap(
+            A2uiCardMessage(
+              operations: _cardOperations(),
+              onSubmitted: (surfaceId, actionName, actionContext, dataModel) {
+                gotSurfaceId = surfaceId;
+                gotActionName = actionName;
+                gotActionContext = actionContext;
+                gotDataModel = dataModel;
+              },
+            ),
           ),
-        ),
-      );
+        );
 
-      await tester.tap(find.text('自定义 ClassLoader'));
-      await tester.pump();
-      await tester.tap(find.text('提交选择'));
-      await tester.pump();
+        await tester.tap(find.text('自定义 ClassLoader'));
+        await tester.pump();
+        await tester.tap(find.text('提交选择'));
+        await tester.pump();
 
-      expect(tester.takeException(), isNull);
-      expect(gotSurfaceId, _surfaceId);
-      expect(gotDataModel, isNotNull);
-      expect(gotDataModel!['choice'], {
-        'topic': ['自定义 ClassLoader'],
-      });
-    });
+        expect(tester.takeException(), isNull);
+        expect(gotSurfaceId, _surfaceId);
+        expect(gotActionName, 'submit_choice');
+        expect(gotActionContext, {
+          'topic': ['自定义 ClassLoader'],
+        });
+        expect(gotDataModel, isNotNull);
+        expect(gotDataModel!['choice'], {
+          'topic': ['自定义 ClassLoader'],
+        });
+      },
+    );
 
     testWidgets('已锁定:整体包一层 AbsorbPointer 拦截触摸,并按 lockedDataModel 定格显示', (
       tester,
@@ -153,7 +162,7 @@ void main() {
             lockedDataModel: {
               'choice': {'topic': '热修复原理'},
             },
-            onSubmitted: (_, __) => submittedCount++,
+            onSubmitted: (_, _, _, _) => submittedCount++,
           ),
         ),
       );

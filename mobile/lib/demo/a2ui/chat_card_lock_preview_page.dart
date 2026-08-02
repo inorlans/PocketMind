@@ -44,7 +44,7 @@ class ChatCardLockPreviewPage extends StatelessWidget {
         chatMessagesProvider.overrideWith(chatMessages),
         chatSendProvider.overrideWith(ChatSend.new),
         a2uiCardSubmitHandlerProvider.overrideWith(
-          (ref) => (surfaceId, dataModel) {
+          (ref) => (surfaceId, actionName, actionContext, dataModel) {
             messageRepo.appendSubmission(surfaceId, dataModel);
           },
         ),
