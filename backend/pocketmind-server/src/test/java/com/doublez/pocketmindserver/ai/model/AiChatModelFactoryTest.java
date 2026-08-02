@@ -2,7 +2,7 @@ package com.doublez.pocketmindserver.ai.model;
 
 import com.doublez.pocketmindserver.ai.config.AiHttpClientProperties;
 import com.doublez.pocketmindserver.ai.config.AiProperties;
-import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
+import com.doublez.pocketmindserver.ai.context.PersistingToolCallingManager;
 import com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,7 +25,7 @@ class AiChatModelFactoryTest {
             new AiObservabilityProperties(null, null, null),
             ObservationRegistry.NOOP,
             JsonMapper.builder().build(),
-            new PersistingToolCallAdvisor(mock(ChatMessageRepository.class), new ObjectMapper())
+            new PersistingToolCallingManager(mock(org.springframework.ai.model.tool.ToolCallingManager.class), mock(ChatMessageRepository.class), new ObjectMapper())
     );
 
     @Test

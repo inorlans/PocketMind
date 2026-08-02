@@ -1,10 +1,11 @@
 package com.doublez.pocketmindserver.ai.config;
 
-import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
+import com.doublez.pocketmindserver.ai.context.PersistingToolCallingManager;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.observation.ObservationRegistry;
 import org.springframework.ai.document.MetadataMode;
+import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.openai.OpenAiEmbeddingModel;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -68,8 +69,16 @@ public class AiConfiguration {
                 .build();
     }
 
+    /**
+     * 工具落库装饰器。委托对象照 Spring AI 自己在 ChatClient.builder(...) 里构造默认
+     * manager 的方式建（只设 observationRegistry，其余留框架默认值），保证包一层之后
+     * 除了多出落库这件事，行为与框架默认完全一致。
+     */
     @Bean
-    public PersistingToolCallAdvisor persistingToolCallAdvisor() {
-        return new PersistingToolCallAdvisor(chatMessageRepository, objectMapper);
+    public PersistingToolCallingManager persistingToolCallingManager(ObservationRegistry observationRegistry) {
+        ToolCallingManager delegate = ToolCallingManager.builder()
+                .observationRegistry(observationRegistry)
+                .build();
+        return new PersistingToolCallingManager(delegate, chatMessageRepository, objectMapper);
     }
 }

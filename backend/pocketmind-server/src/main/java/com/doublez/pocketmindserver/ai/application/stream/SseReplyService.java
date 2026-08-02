@@ -6,7 +6,7 @@ import com.doublez.pocketmindserver.ai.config.AiBeanNames;
 import com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties;
 import com.doublez.pocketmindserver.ai.observability.tool.ObservedToolCallback;
 import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
-import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
+import com.doublez.pocketmindserver.ai.context.PersistingToolCallingManager;
 import com.doublez.pocketmindserver.ai.tool.skill.TenantSkillToolResolver;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageEntity;
 import com.doublez.pocketmindserver.chat.domain.message.ChatMessageRepository;
@@ -33,6 +33,7 @@ import reactor.core.publisher.Sinks;
 import reactor.core.scheduler.Schedulers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -62,7 +63,7 @@ public class SseReplyService {
     private final SessionCommitService sessionCommitService;
     private final ResourceToolSet.ResourceToolSetFactory resourceToolSetFactory;
     private final A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory a2uiChoiceCardToolSetFactory;
-    private final PersistingToolCallAdvisor persistingToolCallAdvisor;
+    private final PersistingToolCallingManager persistingToolCallingManager;
     private final List<ToolCallback> staticToolCallbacks;
     private final AiObservabilityProperties observabilityProperties;
 
@@ -82,7 +83,7 @@ public class SseReplyService {
                            SessionCommitService sessionCommitService,
                            ResourceToolSet.ResourceToolSetFactory resourceToolSetFactory,
                            A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory a2uiChoiceCardToolSetFactory,
-                           PersistingToolCallAdvisor persistingToolCallAdvisor,
+                           PersistingToolCallingManager persistingToolCallingManager,
                            @Qualifier(AiBeanNames.STATIC_TOOL_CALLBACKS) List<ToolCallback> staticToolCallbacks,
                            AiObservabilityProperties observabilityProperties) {
         this.aiFailoverRouter = aiFailoverRouter;
@@ -95,7 +96,7 @@ public class SseReplyService {
         this.sessionCommitService = sessionCommitService;
         this.resourceToolSetFactory = resourceToolSetFactory;
         this.a2uiChoiceCardToolSetFactory = a2uiChoiceCardToolSetFactory;
-        this.persistingToolCallAdvisor = persistingToolCallAdvisor;
+        this.persistingToolCallingManager = persistingToolCallingManager;
         this.staticToolCallbacks = List.copyOf(staticToolCallbacks);
         this.observabilityProperties = observabilityProperties;
     }
@@ -221,35 +222,28 @@ public class SseReplyService {
             allCallbacks.addAll(Arrays.asList(resolvedSkillTool.skillCallback()));
         }
 
-        // 跨轮读回的历史里已经落过库的 toolCallId：这次请求发起前就存在，
-        // 遇到时告诉落库观察者跳过，不要把历史工具调用当成这一轮新产生的重新落库。
-        Set<String> knownToolCallIds = historyMessages.stream()
-                .filter(AssistantMessage.class::isInstance)
-                .map(AssistantMessage.class::cast)
-                .flatMap(m -> m.getToolCalls() == null ? Stream.<AssistantMessage.ToolCall>empty() : m.getToolCalls().stream())
-                .map(AssistantMessage.ToolCall::id)
-                .collect(Collectors.toSet());
-
         return aiFailoverRouter.executeToolChatStream(
                 "streamReply",
                 (client, markToolExecutionStarted) -> {
                     // 每次实际调用（含 AiFailoverRouter 的重试/降级）都生成新 key，
-                    // 落库观察者据此按会话增量落库 TOOL_CALL/TOOL_RESULT、实时发工具事件。
+                    // 落库装饰器据此按会话串接消息链、实时发工具事件。
                     String conversationKey = UUID.randomUUID().toString();
                     conversationKeyRef.set(conversationKey);
 
+                    // 落库上下文走 toolContext 而不是 advisor param：落库装饰器挂在
+                    // ToolCallingManager 上，那一层只拿得到 Prompt，读不到 ChatClientRequest。
+                    Map<String, Object> toolContext = new HashMap<>(resolvedSkillTool.toolContext());
+                    toolContext.put(PersistingToolCallingManager.CTX_CONVERSATION_KEY, conversationKey);
+                    toolContext.put(PersistingToolCallingManager.CTX_USER_ID, userId);
+                    toolContext.put(PersistingToolCallingManager.CTX_SESSION_UUID, sessionUuid);
+                    toolContext.put(PersistingToolCallingManager.CTX_PARENT_UUID, userMsgUuid);
+                    toolContext.put(PersistingToolCallingManager.CTX_EVENT_SINK, toolEventSink);
+
                     ChatClient.ChatClientRequestSpec requestSpec = client.prompt()
-                            .toolContext(resolvedSkillTool.toolContext())
+                            .toolContext(toolContext)
                             .system(systemText)
                             .messages(historyMessages.toArray(new Message[0]))
-                            .user(userPrompt)
-                            .advisors(a -> a
-                                    .param(PersistingToolCallAdvisor.CTX_CONVERSATION_KEY, conversationKey)
-                                    .param(PersistingToolCallAdvisor.CTX_USER_ID, userId)
-                                    .param(PersistingToolCallAdvisor.CTX_SESSION_UUID, sessionUuid)
-                                    .param(PersistingToolCallAdvisor.CTX_PARENT_UUID, userMsgUuid)
-                                    .param(PersistingToolCallAdvisor.CTX_EVENT_SINK, toolEventSink)
-                                    .param(PersistingToolCallAdvisor.CTX_KNOWN_TOOL_CALL_IDS, knownToolCallIds));
+                            .user(userPrompt);
 
                     // 注入所有合并后的工具
                     if (!allCallbacks.isEmpty()) {
@@ -333,7 +327,7 @@ public class SseReplyService {
     /**
      * 落库这轮 assistant 回复的"收尾文本"，返回这轮的真实叶子 uuid。
      *
-     * <p>工具调用前的文本已由 {@link PersistingToolCallAdvisor} 在落工具调用前先落成独立 TEXT 消息
+     * <p>工具调用前的文本已由 {@link PersistingToolCallingManager} 在落工具调用前先落成独立 TEXT 消息
      * (保证 reload 时按生成顺序排在工具前)，所以这里要从整轮全文里剥掉那段前缀，只落剩下的收尾文本：
      * <ul>
      *   <li>有收尾文本 → 落一条 assistant 消息(parentUuid 接工具链尾)，返回其 uuid；</li>
@@ -349,11 +343,11 @@ public class SseReplyService {
                                   String content) {
         UUID toolChainTail = conversationKey == null
                 ? null
-                : persistingToolCallAdvisor.getCurrentParentUuid(conversationKey);
+                : persistingToolCallingManager.getCurrentParentUuid(conversationKey);
         UUID parentUuid = toolChainTail != null ? toolChainTail : userMsgUuid;
 
         // 剥掉 advisor 已作为独立 TEXT 落过的"工具前文本"前缀，避免同一段文本落两遍。
-        String alreadyPersisted = persistingToolCallAdvisor.getPersistedInterleavedText(conversationKey);
+        String alreadyPersisted = persistingToolCallingManager.getPersistedInterleavedText(conversationKey);
         String tail = content;
         if (!alreadyPersisted.isEmpty()) {
             if (content.startsWith(alreadyPersisted)) {

@@ -2,7 +2,7 @@ package com.doublez.pocketmindserver.ai.model;
 
 import com.doublez.pocketmindserver.ai.config.AiHttpClientProperties;
 import com.doublez.pocketmindserver.ai.config.AiProperties;
-import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
+import com.doublez.pocketmindserver.ai.context.PersistingToolCallingManager;
 import com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties;
 import com.doublez.pocketmindserver.ai.observability.langfuse.AiHttpBodyCaptureInterceptor;
 import com.doublez.pocketmindserver.ai.observability.langfuse.LangfuseChatObservationAdvisor;
@@ -12,6 +12,7 @@ import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
@@ -26,19 +27,19 @@ class AiChatModelFactory {
     private final AiObservabilityProperties observabilityProperties;
     private final ObservationRegistry observationRegistry;
     private final JsonMapper jsonMapper;
-    private final PersistingToolCallAdvisor persistingToolCallAdvisor;
+    private final PersistingToolCallingManager persistingToolCallingManager;
 
     AiChatModelFactory(
             AiHttpClientProperties httpProperties,
             AiObservabilityProperties observabilityProperties,
             ObservationRegistry observationRegistry,
             JsonMapper jsonMapper,
-            PersistingToolCallAdvisor persistingToolCallAdvisor) {
+            PersistingToolCallingManager persistingToolCallingManager) {
         this.httpProperties = httpProperties;
         this.observabilityProperties = observabilityProperties;
         this.observationRegistry = observationRegistry;
         this.jsonMapper = jsonMapper;
-        this.persistingToolCallAdvisor = persistingToolCallAdvisor;
+        this.persistingToolCallingManager = persistingToolCallingManager;
     }
 
     RegisteredModel create(
@@ -115,9 +116,16 @@ class AiChatModelFactory {
     }
 
     private ChatClient createChatClient(ChatModel chatModel, String modelId) {
-        ChatClient.Builder builder = ChatClient.builder(chatModel, observationRegistry, null, null)
-                .defaultAdvisors(new ModelPinningAdvisor(modelId))
-                .defaultAdvisors(persistingToolCallAdvisor);
+        // 用 5 参重载把自定义 ToolCallingManager 注进框架的工具调用循环。框架自己在这个
+        // builder 上也只设 .toolCallingManager(...) 一项(见 DefaultChatClientBuilder)，
+        // 其余开关留默认值，所以这里只设同一项即等价配置，不会顺带改变工具历史行为。
+        ChatClient.Builder builder = ChatClient.builder(
+                        chatModel,
+                        observationRegistry,
+                        null,
+                        null,
+                        ToolCallingAdvisor.builder().toolCallingManager(persistingToolCallingManager))
+                .defaultAdvisors(new ModelPinningAdvisor(modelId));
         if (observabilityProperties.langfuse().enabled()) {
             builder.defaultAdvisors(new LangfuseChatObservationAdvisor(jsonMapper));
         }

@@ -3,7 +3,7 @@ package com.doublez.pocketmindserver.ai.application;
 import com.doublez.pocketmindserver.ai.api.dto.AiAnalyseAcceptRequest;
 import com.doublez.pocketmindserver.ai.api.dto.AiAnalysePollingResult;
 import com.doublez.pocketmindserver.ai.model.AiFailoverRouter;
-import com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor;
+import com.doublez.pocketmindserver.ai.context.PersistingToolCallingManager;
 import com.doublez.pocketmindserver.note.domain.note.NoteEntity;
 import com.doublez.pocketmindserver.note.domain.note.NoteRepository;
 import com.doublez.pocketmindserver.note.domain.tag.TagRepository;
@@ -46,7 +46,7 @@ public class AiAnalysePollingService {
     private final TagRepository tagRepository;
     private final TaskExecutor taskExecutor;
     private final NoteResourceSyncService noteResourceSyncService;
-    private final PersistingToolCallAdvisor persistingToolCallAdvisor;
+    private final PersistingToolCallingManager persistingToolCallingManager;
 
     @Value("classpath:prompts/analyse/system_prompt.md")
     private Resource systemTemplate;
@@ -62,7 +62,7 @@ public class AiAnalysePollingService {
                                    TagRepository tagRepository,
                                    @Qualifier("applicationTaskExecutor") TaskExecutor taskExecutor,
                                    NoteResourceSyncService noteResourceSyncService,
-                                   PersistingToolCallAdvisor persistingToolCallAdvisor) {
+                                   PersistingToolCallingManager persistingToolCallingManager) {
         this.noteRepository = noteRepository;
         this.crawlerProducer = crawlerProducer;
         this.jinaReaderClient = jinaReaderClient;
@@ -71,7 +71,7 @@ public class AiAnalysePollingService {
         this.tagRepository = tagRepository;
         this.taskExecutor = taskExecutor;
         this.noteResourceSyncService = noteResourceSyncService;
-        this.persistingToolCallAdvisor = persistingToolCallAdvisor;
+        this.persistingToolCallingManager = persistingToolCallingManager;
     }
 
     /**
@@ -234,11 +234,13 @@ public class AiAnalysePollingService {
                         if (finalChatInit != null) {
                             String conversationKey = UUID.randomUUID().toString();
                             conversationKeyRef.set(conversationKey);
-                            spec = spec.advisors(a -> a
-                                    .param(PersistingToolCallAdvisor.CTX_CONVERSATION_KEY, conversationKey)
-                                    .param(PersistingToolCallAdvisor.CTX_USER_ID, userId)
-                                    .param(PersistingToolCallAdvisor.CTX_SESSION_UUID, finalChatInit.sessionUuid())
-                                    .param(PersistingToolCallAdvisor.CTX_PARENT_UUID, finalChatInit.userMessageUuid()));
+                            // 落库上下文走 toolContext：落库装饰器挂在 ToolCallingManager 上，
+                            // 那一层只拿得到 Prompt，读不到 ChatClientRequest 里的 advisor param。
+                            spec = spec.toolContext(Map.of(
+                                    PersistingToolCallingManager.CTX_CONVERSATION_KEY, conversationKey,
+                                    PersistingToolCallingManager.CTX_USER_ID, userId,
+                                    PersistingToolCallingManager.CTX_SESSION_UUID, finalChatInit.sessionUuid(),
+                                    PersistingToolCallingManager.CTX_PARENT_UUID, finalChatInit.userMessageUuid()));
                         }
                         return spec.call().entity(AiAnalysePollingResult.class);
                     }
@@ -262,7 +264,7 @@ public class AiAnalysePollingService {
 
         // 落库对话（assistant reply）
         if (chatInit != null) {
-            UUID parentUuid = persistingToolCallAdvisor.getCurrentParentUuid(conversationKeyRef.get());
+            UUID parentUuid = persistingToolCallingManager.getCurrentParentUuid(conversationKeyRef.get());
             chatSessionService.saveAssistantReply(chatInit.sessionUuid(), userId, parentUuid, result.answer());
         }
     }

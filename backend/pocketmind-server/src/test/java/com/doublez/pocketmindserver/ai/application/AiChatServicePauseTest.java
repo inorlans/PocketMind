@@ -126,7 +126,7 @@ class AiChatServicePauseTest {
                 null,  // SessionCommitService — 单元测试不触发会话提交
                 resourceToolSetFactory,
                 new com.doublez.pocketmindserver.ai.application.tool.A2uiChoiceCardToolSet.A2uiChoiceCardToolSetFactory(objectMapper),
-                new com.doublez.pocketmindserver.ai.context.PersistingToolCallAdvisor(chatMessageRepository, objectMapper),
+                new com.doublez.pocketmindserver.ai.context.PersistingToolCallingManager(org.mockito.Mockito.mock(org.springframework.ai.model.tool.ToolCallingManager.class), chatMessageRepository, objectMapper),
                 java.util.List.of(),
                 new com.doublez.pocketmindserver.ai.observability.AiObservabilityProperties(null, null, null)
         );
