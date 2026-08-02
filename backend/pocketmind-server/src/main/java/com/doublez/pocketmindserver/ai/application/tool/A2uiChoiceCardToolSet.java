@@ -45,7 +45,9 @@ public class A2uiChoiceCardToolSet {
     @Tool(description = "生成一张选择卡片，把若干候选项（如推荐的笔记、资源或方向）渲染成可点击的" +
             "单选列表展示给用户，用户选择后会提交确认。调用前请先想好具体的候选内容（标题+一句话说明），" +
             "本工具只负责按固定样式渲染卡片，不会自己检索或生成候选内容。适合“给我推荐几个选项让我选”" +
-            "这类需要用户从多个选项里做单选决定的场景。")
+            "这类需要用户从多个选项里做单选决定的场景。卡片上还带一个“换一批”按钮：用户点击后你会收到" +
+            "一条 actionName 为 regenerate_choices 的消息（不带用户的选择数据），此时应换一批不同的" +
+            "候选内容重新调用本工具，而不是重复上一批。")
     public String renderChoiceCard(
             @ToolParam(description = "卡片标题，一句话说明这次要选什么") String title,
             @ToolParam(description = "候选项列表，建议 2-6 条，每条包含标题和一句话说明") List<ChoiceCardItem> items) {
@@ -87,7 +89,7 @@ public class A2uiChoiceCardToolSet {
         components.add(component("root", "Column", Map.of("children", List.of("card"))));
         components.add(component("card", "Card", Map.of("child", "column")));
         components.add(component("column", "Column", Map.of(
-                "children", List.of("title", "picker", "submitButton"),
+                "children", List.of("title", "picker", "submitButton", "regenerateButton"),
                 "align", "stretch")));
         components.add(component("title", "Text", Map.of("text", title, "variant", "h4")));
 
@@ -114,6 +116,14 @@ public class A2uiChoiceCardToolSet {
                         "name", "submit_choice",
                         "context", Map.of("selected", Map.of("path", "/choice/selected")))))));
         components.add(component("submitLabel", "Text", Map.of("text", "确认选择")));
+
+        // 换一批:不绑定任何数据路径,action.event 没有 context——点击后 dataModel 不会
+        // 变化,模型只能靠 actionName 本身知道用户想要什么(这是它存在的意义,不是遗漏)。
+        components.add(component("regenerateButton", "Button", Map.of(
+                "variant", "secondary",
+                "child", "regenerateLabel",
+                "action", Map.of("event", Map.of("name", "regenerate_choices")))));
+        components.add(component("regenerateLabel", "Text", Map.of("text", "换一批")));
 
         Map<String, Object> updateComponents = new LinkedHashMap<>();
         updateComponents.put("surfaceId", surfaceId);
