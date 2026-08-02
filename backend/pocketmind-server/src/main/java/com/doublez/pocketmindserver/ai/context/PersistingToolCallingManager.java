@@ -12,6 +12,7 @@ import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.DefaultToolExecutionResult;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
@@ -102,16 +103,54 @@ public class PersistingToolCallingManager implements ToolCallingManager {
     @Override
     public ToolExecutionResult executeToolCalls(Prompt prompt, ChatResponse chatResponse) {
         ToolExecutionResult result = delegate.executeToolCalls(prompt, chatResponse);
+        Set<String> cardToolCallIds = new java.util.HashSet<>();
         try {
-            persist(prompt, chatResponse, result);
+            persist(prompt, chatResponse, result, cardToolCallIds);
         } catch (Exception e) {
             // 落库失败不能影响这一轮工具调用本身的结果，否则一次落库异常会整轮对话失败。
             log.warn("[tool-persist] 工具调用落库失败，跳过本轮落库: error={}", e.getMessage(), e);
         }
-        return result;
+        return suppressCardTextWhenReturningDirect(result, cardToolCallIds);
     }
 
-    private void persist(Prompt prompt, ChatResponse chatResponse, ToolExecutionResult result) {
+    /**
+     * returnDirect 的工具，框架会把它的返回值当成这一轮的最终回答文本
+     * （{@code ToolExecutionResult.buildGenerations} 对每个 tool response 做
+     * {@code new AssistantMessage(responseData)}）。卡片工具的返回值是一大段 A2UI JSON，
+     * 直接当文本流给用户就是满屏裸 JSON。
+     *
+     * <p>卡片这一轮已经通过 ACTIVITY_SNAPSHOT 事件推给客户端、也已经落库，文本通道不该再送
+     * 第二遍，所以把卡片那几条响应的 responseData 清空，让最终回答文本为空。只清返回给框架的
+     * 这份内存副本：库里存的是完整 JSON，跨轮历史从库里重建，不受影响；而 returnDirect 这一轮
+     * 不会再有模型调用，这份副本也不会被喂给任何模型。
+     */
+    private ToolExecutionResult suppressCardTextWhenReturningDirect(ToolExecutionResult result,
+                                                                   Set<String> cardToolCallIds) {
+        if (result == null || !result.returnDirect() || cardToolCallIds.isEmpty()) {
+            return result;
+        }
+        List<Message> rewritten = new ArrayList<>();
+        for (Message message : result.conversationHistory()) {
+            if (message instanceof ToolResponseMessage toolResponseMessage) {
+                List<ToolResponseMessage.ToolResponse> responses = new ArrayList<>();
+                for (ToolResponseMessage.ToolResponse resp : toolResponseMessage.getResponses()) {
+                    responses.add(cardToolCallIds.contains(resp.id())
+                            ? new ToolResponseMessage.ToolResponse(resp.id(), resp.name(), "")
+                            : resp);
+                }
+                rewritten.add(ToolResponseMessage.builder().responses(responses).build());
+            } else {
+                rewritten.add(message);
+            }
+        }
+        return DefaultToolExecutionResult.builder()
+                .conversationHistory(rewritten)
+                .returnDirect(true)
+                .build();
+    }
+
+    private void persist(Prompt prompt, ChatResponse chatResponse, ToolExecutionResult result,
+                         Set<String> cardToolCallIds) {
         Map<String, Object> ctx = toolContextOf(prompt);
         String conversationKey = (String) ctx.get(CTX_CONVERSATION_KEY);
         Object rawUserId = ctx.get(CTX_USER_ID);
@@ -170,6 +209,7 @@ public class PersistingToolCallingManager implements ToolCallingManager {
 
             Object a2uiEnvelope = tryParseA2uiEnvelope(resp.responseData());
             if (a2uiEnvelope != null) {
+                cardToolCallIds.add(resp.id());
                 emit(eventSink, new AgUiEvent.ActivitySnapshot(uuid.toString(), "a2ui-surface", a2uiEnvelope));
             } else {
                 emit(eventSink, new AgUiEvent.ToolCallResult(uuid.toString(), resp.id(), toContentString(resp.responseData())));

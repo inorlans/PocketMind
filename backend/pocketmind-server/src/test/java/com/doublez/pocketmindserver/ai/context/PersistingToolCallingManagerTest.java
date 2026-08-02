@@ -197,9 +197,80 @@ class PersistingToolCallingManagerTest {
         Mockito.verify(chatMessageRepository, Mockito.never()).save(Mockito.any());
     }
 
+    /**
+     * returnDirect 的卡片工具：卡片已经通过 ACTIVITY_SNAPSHOT 推给客户端了，框架又会把
+     * 工具返回值当最终回答文本(buildGenerations)，所以必须把返回给框架的那份 responseData
+     * 清空，否则用户会看到满屏裸 JSON。库里存的仍是完整 JSON。
+     */
+    @Test
+    void returnDirectCardTool_blanksTextChannelButPersistsFullJson() {
+        String a2uiJson = """
+                [{"version":"v0.9","createSurface":{"surfaceId":"card-1","catalogId":"x"}}]
+                """;
+        ToolExecutionResult returned = executeOnce(
+                Sinks.many().multicast().onBackpressureBuffer(),
+                "renderChoiceCard", a2uiJson, "给你找了几个方向。", true);
+
+        // 返回给框架的副本里，卡片响应的文本被清空 → 最终回答文本为空，用户看不到 JSON。
+        ToolResponseMessage toolResponse = (ToolResponseMessage) returned.conversationHistory().stream()
+                .filter(ToolResponseMessage.class::isInstance)
+                .reduce((a, b) -> b)
+                .orElseThrow();
+        assertThat(toolResponse.getResponses().get(0).responseData()).isEmpty();
+        assertThat(returned.returnDirect()).isTrue();
+
+        // 库里落的 TOOL_RESULT 仍是完整卡片 JSON。
+        ArgumentCaptor<ChatMessageEntity> captor = ArgumentCaptor.forClass(ChatMessageEntity.class);
+        Mockito.verify(chatMessageRepository, Mockito.atLeastOnce()).save(captor.capture());
+        assertThat(captor.getAllValues())
+                .filteredOn(e -> e.getRole() == ChatRole.TOOL_RESULT)
+                .singleElement()
+                .satisfies(e -> assertThat(e.getContent()).contains("createSurface"));
+
+        // 卡片上方的引导语照旧作为独立 TEXT 落在卡片之前。
+        assertThat(captor.getAllValues().get(0).getMessageType()).isEqualTo("TEXT");
+        assertThat(captor.getAllValues().get(0).getContent()).isEqualTo("给你找了几个方向。");
+    }
+
+    /** returnDirect 但不是卡片的普通工具：返回值要原样保留，它就是给用户看的答案。 */
+    @Test
+    void returnDirectPlainTool_keepsResponseTextIntact() {
+        ToolExecutionResult returned = executeOnce(
+                Sinks.many().multicast().onBackpressureBuffer(),
+                "searchMemories", "找到 3 条记忆。", "", true);
+
+        ToolResponseMessage toolResponse = (ToolResponseMessage) returned.conversationHistory().stream()
+                .filter(ToolResponseMessage.class::isInstance)
+                .reduce((a, b) -> b)
+                .orElseThrow();
+        assertThat(toolResponse.getResponses().get(0).responseData()).isEqualTo("找到 3 条记忆。");
+    }
+
+    /** 非 returnDirect 时不做任何改写，卡片返回值原样交回框架续问模型。 */
+    @Test
+    void withoutReturnDirect_resultIsPassedThroughUnchanged() {
+        String a2uiJson = """
+                [{"version":"v0.9","createSurface":{"surfaceId":"card-1","catalogId":"x"}}]
+                """;
+        ToolExecutionResult returned = executeOnce(
+                Sinks.many().multicast().onBackpressureBuffer(),
+                "renderChoiceCard", a2uiJson, "", false);
+
+        ToolResponseMessage toolResponse = (ToolResponseMessage) returned.conversationHistory().stream()
+                .filter(ToolResponseMessage.class::isInstance)
+                .reduce((a, b) -> b)
+                .orElseThrow();
+        assertThat(toolResponse.getResponses().get(0).responseData()).contains("createSurface");
+    }
+
     // ─── 测试辅助 ──────────────────────────────────────────────
 
     private void executeOnce(Sinks.Many<AgUiEvent> sink, String toolName, String responseData, String interleavedText) {
+        executeOnce(sink, toolName, responseData, interleavedText, false);
+    }
+
+    private ToolExecutionResult executeOnce(Sinks.Many<AgUiEvent> sink, String toolName, String responseData,
+                                            String interleavedText, boolean returnDirect) {
         AssistantMessage assistantMessage = AssistantMessage.builder()
                 .content(interleavedText)
                 .toolCalls(List.of(new AssistantMessage.ToolCall("call-1", "function", toolName, "{}")))
@@ -214,10 +285,11 @@ class PersistingToolCallingManagerTest {
                         .build());
         ToolExecutionResult result = DefaultToolExecutionResult.builder()
                 .conversationHistory(history)
+                .returnDirect(returnDirect)
                 .build();
         Mockito.when(delegate.executeToolCalls(Mockito.any(), Mockito.any())).thenReturn(result);
 
-        manager.executeToolCalls(promptWithContext(sink), chatResponse);
+        return manager.executeToolCalls(promptWithContext(sink), chatResponse);
     }
 
     private Prompt promptWithContext(Sinks.Many<AgUiEvent> sink) {
