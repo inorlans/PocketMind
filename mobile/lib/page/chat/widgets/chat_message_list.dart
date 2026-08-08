@@ -120,6 +120,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
         :final isLastUserMsg,
         :final isLastOfTurn,
         :final lockedDataModel,
+        :final toolArguments,
       ):
         return ChatMessageBubble(
           message: message,
@@ -129,6 +130,7 @@ class _ChatMessageListState extends ConsumerState<ChatMessageList> {
           isLastUserMsg: isLastUserMsg,
           isLastOfTurn: isLastOfTurn,
           lockedDataModel: lockedDataModel,
+          toolArguments: toolArguments,
           onEditTap: isLastUserMsg ? widget.onStartEdit : null,
         );
       case ChatListPendingUserItem(:final content):

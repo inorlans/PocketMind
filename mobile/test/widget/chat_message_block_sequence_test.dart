@@ -172,9 +172,10 @@ void main() {
       findsNWidgets(2),
     );
     expect(find.byType(Surface, skipOffstage: false), findsNWidgets(2));
+    // 一次工具调用只占一块(TOOL_CALL 的参数并到配对的 TOOL_RESULT 上)。
     expect(
       find.byType(ChatToolCallCard, skipOffstage: false),
-      findsNWidgets(2),
+      findsOneWidget,
     );
 
     // 上滑到顶部,触发本地分页加载更早的历史消息;卡片在列表最下方,滚到
@@ -192,23 +193,24 @@ void main() {
     expect(find.byType(A2uiCardMessage), findsNothing);
     expect(find.byType(A2uiCardMessage, skipOffstage: false), findsNothing);
 
-    // 再滚回卡片可见,验证虚拟化重新 mount 这些行时不崩溃、状态正确重建。
-    // 用 uuid 派生的 Key 定位单个卡片——`dragUntilVisible` 收尾要对 finder
-    // 取唯一 element,byType 在两张卡片同时进入视口时会因命中数 >1 报错。
-    await tester.dragUntilVisible(
-      find.byKey(const ValueKey('a2ui-card-m-06')),
-      find.byType(ListView).first,
-      const Offset(0, -300),
-    );
+    // 再滚回列表底部,验证虚拟化重新 mount 这些行时不崩溃、状态正确重建。
+    // 两张卡片都在列表最下方,所以直接往下拖到底,不用 dragUntilVisible 对
+    // 单张卡片定位——列表行数会随渲染规则变化(比如工具调用合并成一块),
+    // 按"某张卡片刚可见"停下时另一张未必已被构建。
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -5000));
+      await _settle(tester);
+    }
     expect(tester.takeException(), isNull);
     expect(
       find.byType(A2uiCardMessage, skipOffstage: false),
       findsNWidgets(2),
     );
     expect(find.byType(Surface, skipOffstage: false), findsNWidgets(2));
+    // 一次工具调用只占一块(TOOL_CALL 的参数并到配对的 TOOL_RESULT 上)。
     expect(
       find.byType(ChatToolCallCard, skipOffstage: false),
-      findsNWidgets(2),
+      findsOneWidget,
     );
 
     // 模拟消息删除:去掉 A2UI 卡片一,列表应正常收缩、不崩溃。

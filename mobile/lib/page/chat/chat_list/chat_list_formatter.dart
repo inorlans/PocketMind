@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:pocketmind/model/chat_message.dart';
 import 'package:pocketmind/page/chat/chat_list/chat_list_item.dart';
 import 'package:pocketmind/providers/chat_providers.dart';
@@ -46,10 +48,43 @@ List<ChatListItem> buildChatListItems({
     }
   }
 
+  // 一次工具调用只占一块:TOOL_CALL 的参数并到配对的 TOOL_RESULT 上(折叠态
+  // 一行,点开看参数+结果),TOOL_CALL 自己不再单独成块,否则一次调用要占
+  // "调用了 X"+"X 已完成"两条灰条。卡片工具因此也只剩卡片本身,不再在卡片
+  // 上方多一条灰条。按两边 content 里的 toolCallId 配对。
+  //
+  // 流被打断/暂停导致没有结果的孤儿 TOOL_CALL 仍单独成块,否则那次调用的痕迹
+  // 会整条消失,用户看不出模型做过什么。
+  final argumentsByToolCallId = <String, String>{};
+  final resultToolCallIds = <String>{};
+  for (final message in messages) {
+    final toolCallId = tryParseToolPayload(message.content)?['toolCallId'];
+    if (toolCallId is! String) continue;
+    if (message.messageType == 'TOOL_CALL') {
+      final arguments = tryParseToolPayload(message.content)?['arguments'];
+      if (arguments != null) {
+        argumentsByToolCallId[toolCallId] = arguments is String
+            ? arguments
+            : jsonEncode(arguments);
+      }
+    } else if (message.messageType == 'TOOL_RESULT') {
+      resultToolCallIds.add(toolCallId);
+    }
+  }
+
   for (var i = 0; i < messages.length; i++) {
     final message = messages[i];
     // 提交交互消息只驱动锁定态,不渲染成气泡。
     if (submissionUuids.contains(message.uuid)) continue;
+
+    final toolPayload = tryParseToolPayload(message.content);
+    final toolCallId = toolPayload?['toolCallId'];
+    // 已配到结果的 TOOL_CALL 不单独成块,参数由那条 TOOL_RESULT 承载。
+    if (message.messageType == 'TOOL_CALL' &&
+        toolCallId is String &&
+        resultToolCallIds.contains(toolCallId)) {
+      continue;
+    }
 
     final ts = DateTime.fromMillisecondsSinceEpoch(message.updatedAt);
     if (lastTime == null || ts.difference(lastTime).abs().inMinutes >= 5) {
@@ -83,6 +118,10 @@ List<ChatListItem> buildChatListItems({
         isLastUserMsg: message.uuid == lastUserMsgUuid,
         isLastOfTurn: isLastOfTurn,
         lockedDataModel: lockedDataModel,
+        toolArguments: message.messageType == 'TOOL_RESULT' &&
+                toolCallId is String
+            ? argumentsByToolCallId[toolCallId]
+            : null,
       ),
     );
   }

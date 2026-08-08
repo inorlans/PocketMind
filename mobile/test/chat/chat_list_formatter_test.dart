@@ -43,6 +43,62 @@ ChatMessage _submissionMsg(
     ..content = jsonEncode({'surfaceId': surfaceId, 'dataModel': dataModel});
 }
 
+/// 后端真实落库形状:卡片的 A2UI envelope 藏在工具结果包装的 `result` 字符串里。
+ChatMessage _wrappedCardMsg(String uuid, String toolCallId, String surfaceId) {
+  return ChatMessage()
+    ..uuid = uuid
+    ..sessionUuid = 's-1'
+    ..role = 'TOOL_RESULT'
+    ..messageType = 'TOOL_RESULT'
+    ..content = jsonEncode({
+      'toolCallId': toolCallId,
+      'name': 'renderChoiceCard',
+      'result': jsonEncode({
+        'version': 'v0.9',
+        'createSurface': {
+          'surfaceId': surfaceId,
+          'catalogId': _standardCatalogId,
+        },
+      }),
+    });
+}
+
+ChatMessage _toolCallMsg(
+  String uuid,
+  String toolCallId, {
+  String name = 'searchMemory',
+  String arguments = '{"query":"x"}',
+}) {
+  return ChatMessage()
+    ..uuid = uuid
+    ..sessionUuid = 's-1'
+    ..role = 'TOOL_CALL'
+    ..messageType = 'TOOL_CALL'
+    ..content = jsonEncode({
+      'toolCallId': toolCallId,
+      'name': name,
+      'arguments': arguments,
+    });
+}
+
+ChatMessage _toolResultMsg(
+  String uuid,
+  String toolCallId, {
+  String name = 'searchMemory',
+  String result = '命中 3 条相关记忆',
+}) {
+  return ChatMessage()
+    ..uuid = uuid
+    ..sessionUuid = 's-1'
+    ..role = 'TOOL_RESULT'
+    ..messageType = 'TOOL_RESULT'
+    ..content = jsonEncode({
+      'toolCallId': toolCallId,
+      'name': name,
+      'result': result,
+    });
+}
+
 List<ChatListMessageItem> _messageItems(List<ChatMessage> messages) {
   return buildChatListItems(messages: messages, sendState: const ChatSendState.idle())
       .whereType<ChatListMessageItem>()
@@ -171,6 +227,53 @@ void main() {
       expect(byUuid['u1']!.isLastUserMsg, isTrue);
       // 卡片是这一轮最后一块可见消息(后面只剩被隐藏的提交消息)
       expect(byUuid['card1']!.isLastOfTurn, isTrue);
+    });
+  });
+
+  group('buildChatListItems 工具调用合并', () {
+    test('TOOL_CALL 配到 TOOL_RESULT → 不单独成块,参数挂到 TOOL_RESULT 上', () {
+      final items = _messageItems([
+        _msg('u1', 'USER'),
+        _toolCallMsg('call1', 'tc-1'),
+        _toolResultMsg('result1', 'tc-1'),
+      ]);
+      expect(items.map((e) => e.message.uuid), ['u1', 'result1']);
+      final byUuid = {for (final item in items) item.message.uuid: item};
+      expect(byUuid['result1']!.toolArguments, '{"query":"x"}');
+    });
+
+    test('没有结果的孤儿 TOOL_CALL 仍单独成块', () {
+      final items = _messageItems([
+        _msg('u1', 'USER'),
+        _toolCallMsg('call1', 'tc-1'),
+      ]);
+      expect(items.map((e) => e.message.uuid), ['u1', 'call1']);
+      // 参数在孤儿自己的 content 里,不需要从别处带过来
+      expect(items.last.toolArguments, isNull);
+    });
+
+    test('多次工具调用按 toolCallId 各自配对,不会串味', () {
+      final items = _messageItems([
+        _toolCallMsg('call1', 'tc-1', arguments: '{"query":"a"}'),
+        _toolCallMsg('call2', 'tc-2', arguments: '{"query":"b"}'),
+        _toolResultMsg('result2', 'tc-2'),
+        _toolResultMsg('result1', 'tc-1'),
+      ]);
+      expect(items.map((e) => e.message.uuid), ['result2', 'result1']);
+      final byUuid = {for (final item in items) item.message.uuid: item};
+      expect(byUuid['result1']!.toolArguments, '{"query":"a"}');
+      expect(byUuid['result2']!.toolArguments, '{"query":"b"}');
+    });
+
+    test('卡片工具:TOOL_CALL 不成块,只剩卡片本身,锁定态照常推导', () {
+      final items = _messageItems([
+        _msg('u1', 'USER'),
+        _toolCallMsg('call1', 'tc-1', name: 'renderChoiceCard'),
+        _wrappedCardMsg('card1', 'tc-1', 'surface-a'),
+        _submissionMsg('sub1', 'surface-a', {'x': 1}),
+      ]);
+      expect(items.map((e) => e.message.uuid), ['u1', 'card1']);
+      expect(items.last.lockedDataModel, {'x': 1});
     });
   });
 }

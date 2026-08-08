@@ -28,7 +28,7 @@ Widget _wrap(Widget child) {
 
 void main() {
   group('ChatToolCallCard', () {
-    testWidgets('TOOL_CALL 折叠态显示"调用了 {工具名}",没有展开箭头', (tester) async {
+    testWidgets('孤儿 TOOL_CALL 显示"调用了 {工具名}",详情里结果为空', (tester) async {
       final message = _message(
         'TOOL_CALL',
         '{"toolCallId":"call_1","name":"searchMemory","arguments":"{\\"query\\":\\"x\\"}"}',
@@ -36,26 +36,39 @@ void main() {
       await tester.pumpWidget(_wrap(ChatToolCallCard(message: message)));
 
       expect(find.text('调用了 searchMemory'), findsOneWidget);
-      expect(find.byIcon(Icons.expand_more), findsNothing);
+
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
+
+      // 参数按 JSON 缩进美化后展示,结果一栏兜底文案。
+      expect(find.textContaining('"query": "x"'), findsOneWidget);
+      expect(find.text('无结果'), findsOneWidget);
     });
 
-    testWidgets('TOOL_RESULT 折叠态显示"{工具名} 已完成",点击展开显示完整结果', (
+    testWidgets('TOOL_RESULT 显示"{工具名} 已完成",点击弹窗显示配对的参数和结果', (
       tester,
     ) async {
       final message = _message(
         'TOOL_RESULT',
         '{"toolCallId":"call_1","name":"searchMemory","result":"命中 3 条相关记忆"}',
       );
-      await tester.pumpWidget(_wrap(ChatToolCallCard(message: message)));
+      await tester.pumpWidget(
+        _wrap(
+          ChatToolCallCard(
+            message: message,
+            toolArguments: '{"query":"上次讨论的方案"}',
+          ),
+        ),
+      );
 
       expect(find.text('searchMemory 已完成'), findsOneWidget);
       expect(find.text('命中 3 条相关记忆'), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.expand_more));
-      await tester.pump();
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      await tester.pumpAndSettle();
 
       expect(find.text('命中 3 条相关记忆'), findsOneWidget);
-      expect(find.byIcon(Icons.expand_less), findsOneWidget);
+      expect(find.textContaining('"query": "上次讨论的方案"'), findsOneWidget);
     });
 
     testWidgets('content 不是合法 JSON 时优雅降级,不崩溃', (tester) async {

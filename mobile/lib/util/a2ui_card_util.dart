@@ -54,6 +54,28 @@ List<A2uiMessage>? tryParseA2uiCard(String content) {
   return messages;
 }
 
+/// 会渲染成 A2UI 卡片的工具名单,与后端 `A2uiChoiceCardToolSet` 的 `@Tool`
+/// 方法名对齐(Spring AI 没显式指定 name 时,工具名就是方法名)。
+///
+/// 用途只有一个:流式期间不要为卡片工具生成"正在调用 xxx"的进度提示,否则它会
+/// 和紧随其后到达的卡片同时挂在屏幕上、内容重复。之所以只能按名字判定,是因为
+/// 流式的卡片走 `ACTIVITY_SNAPSHOT` 事件送来,那条事件不带 `toolCallId`,拿不到
+/// 键去反查该撤掉哪条提示。后端新增卡片工具时要同步这里,漏了只会让提示重新
+/// 出现,不影响卡片渲染。
+const Set<String> a2uiCardToolNames = {'renderChoiceCard'};
+
+/// 解析工具消息落库的 content:`TOOL_CALL` 形如
+/// `{"toolCallId":...,"name":...,"arguments":...}`,`TOOL_RESULT` 形如
+/// `{"toolCallId":...,"name":...,"result":...}`。不是 JSON 对象时返回 null。
+Map<String, dynamic>? tryParseToolPayload(String content) {
+  try {
+    final decoded = jsonDecode(content);
+    return decoded is Map<String, dynamic> ? decoded : null;
+  } on FormatException {
+    return null;
+  }
+}
+
 /// 若 [decoded] 是后端的工具结果包装(带 `result` 字符串字段),把 `result`
 /// 里嵌套的 JSON 再解析一层返回;否则返回 null(表示不是包装,按原样判别)。
 Object? _unwrapToolResult(Object? decoded) {

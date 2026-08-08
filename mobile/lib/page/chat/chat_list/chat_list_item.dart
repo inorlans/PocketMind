@@ -29,12 +29,18 @@ class ChatListMessageItem extends ChatListItem {
   /// 保持可交互,或者这条消息本来就不是卡片。
   final Map<String, dynamic>? lockedDataModel;
 
+  /// 仅对 TOOL_RESULT 有意义:配对的那条 TOOL_CALL 的 arguments(TOOL_RESULT
+  /// 自己的 content 里没有参数)。TOOL_CALL 不再单独成块,参数挂在这里由工具
+  /// 卡片一起展示。配不到时为 null。
+  final String? toolArguments;
+
   const ChatListMessageItem({
     required this.message,
     required this.isLeaf,
     required this.isLastUserMsg,
     required this.isLastOfTurn,
     this.lockedDataModel,
+    this.toolArguments,
   });
 }
 

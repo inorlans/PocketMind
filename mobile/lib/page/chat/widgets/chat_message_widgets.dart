@@ -9,6 +9,7 @@ import 'package:flutter_streaming_text_markdown/flutter_streaming_text_markdown.
 import 'package:genui/genui.dart' hide ChatMessage;
 import 'package:pocketmind/model/chat_message.dart';
 import 'package:pocketmind/page/chat/widgets/chat_branch_sheet.dart';
+import 'package:pocketmind/page/chat/widgets/chat_common_widgets.dart';
 import 'package:pocketmind/page/widget/creative_toast.dart';
 import 'package:pocketmind/providers/chat_providers.dart';
 import 'package:pocketmind/util/a2ui_card_util.dart';
@@ -24,6 +25,7 @@ class ChatMessageBubble extends ConsumerWidget {
   final bool isLastUserMsg;
   final bool isLastOfTurn;
   final Map<String, dynamic>? lockedDataModel;
+  final String? toolArguments;
   final void Function(String uuid, String content)? onEditTap;
 
   const ChatMessageBubble({
@@ -35,6 +37,7 @@ class ChatMessageBubble extends ConsumerWidget {
     required this.isLastUserMsg,
     required this.isLastOfTurn,
     this.lockedDataModel,
+    this.toolArguments,
     this.onEditTap,
   });
 
@@ -83,7 +86,10 @@ class ChatMessageBubble extends ConsumerWidget {
 
     if (message.messageType == 'TOOL_CALL' ||
         message.messageType == 'TOOL_RESULT') {
-      return ChatToolCallCard(message: message);
+      return ChatToolCallCard(
+        message: message,
+        toolArguments: toolArguments,
+      );
     }
 
     return Padding(
@@ -381,33 +387,32 @@ class _LiveA2uiCardMessageState extends State<_LiveA2uiCardMessage> {
   }
 }
 
-/// 工具调用/结果消息卡片。
+/// 工具调用卡片:一次工具调用只占这一块。
 ///
-/// `TOOL_CALL` 折叠态显示"调用了 {工具名}";`TOOL_RESULT` 折叠态显示
-/// "{工具名} 已完成",点击展开可看完整结果(不显示参数)。数据从
-/// [message] 的 `content` 里解析——落库的原始 JSON 形如
-/// `{"toolCallId":...,"name":...,"arguments"|"result":...}`。
-class ChatToolCallCard extends StatefulWidget {
+/// 折叠态一行灰条:配到结果时显示"{工具名} 已完成"(消息本身是 `TOOL_RESULT`,
+/// 参数由 [toolArguments] 从配对的 `TOOL_CALL` 带过来);没有结果的孤儿
+/// `TOOL_CALL`(流被打断/暂停)显示"调用了 {工具名}",详情里结果一栏为空。
+///
+/// 点击弹底部弹窗看完整参数+结果,而不是就地展开——工具结果动辄几 KB,就地
+/// 展开会顶动整条消息列表、打乱滚动位置。
+class ChatToolCallCard extends StatelessWidget {
   final ChatMessage message;
 
-  const ChatToolCallCard({super.key, required this.message});
+  /// 配对的那条 `TOOL_CALL` 的 arguments(`TOOL_RESULT` 自己的 content 里没有
+  /// 参数)。孤儿 `TOOL_CALL` 走自己 content 里的 arguments,不需要这个字段。
+  final String? toolArguments;
 
-  @override
-  State<ChatToolCallCard> createState() => _ChatToolCallCardState();
-}
-
-class _ChatToolCallCardState extends State<ChatToolCallCard> {
-  bool _expanded = false;
+  const ChatToolCallCard({super.key, required this.message, this.toolArguments});
 
   @override
   Widget build(BuildContext context) {
     final textTheme = context.textTheme;
     final cs = context.colorScheme;
-    final isCall = widget.message.messageType == 'TOOL_CALL';
-    final data = _tryParseToolData(widget.message.content);
+    final isCall = message.messageType == 'TOOL_CALL';
+    final data = tryParseToolPayload(message.content);
     final toolName = data?['name'] as String? ?? '工具';
-    final result = data?['result'] as String?;
-    final hasResult = !isCall && result != null && result.isNotEmpty;
+    final arguments = toolArguments ?? _asText(data?['arguments']);
+    final result = isCall ? null : _asText(data?['result']);
 
     return Padding(
       padding: EdgeInsets.only(bottom: 8.h, left: 36.w, right: 36.w),
@@ -422,67 +427,197 @@ class _ChatToolCallCardState extends State<ChatToolCallCard> {
           ),
         ),
         child: InkWell(
-          onTap: hasResult
-              ? () => setState(() => _expanded = !_expanded)
-              : null,
+          onTap: () => _openDetailSheet(
+            context,
+            toolName: toolName,
+            arguments: arguments,
+            result: result,
+          ),
           borderRadius: BorderRadius.circular(10.r),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    isCall
-                        ? Icons.engineering_outlined
-                        : Icons.check_circle_outline_rounded,
-                    size: 14.sp,
-                    color: cs.tertiary,
-                  ),
-                  SizedBox(width: 6.w),
-                  Flexible(
-                    child: Text(
-                      isCall ? '调用了 $toolName' : '$toolName 已完成',
-                      style: textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  if (hasResult) ...[
-                    SizedBox(width: 2.w),
-                    Icon(
-                      _expanded ? Icons.expand_less : Icons.expand_more,
-                      size: 16.sp,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ],
-                ],
+              Icon(
+                isCall
+                    ? Icons.engineering_outlined
+                    : Icons.check_circle_outline_rounded,
+                size: 14.sp,
+                color: cs.tertiary,
               ),
-              if (_expanded && hasResult) ...[
-                SizedBox(height: 6.h),
-                Text(
-                  result,
+              SizedBox(width: 6.w),
+              Flexible(
+                child: Text(
+                  isCall ? '调用了 $toolName' : '$toolName 已完成',
                   style: textTheme.bodySmall?.copyWith(
                     color: cs.onSurfaceVariant,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ],
+              ),
+              SizedBox(width: 2.w),
+              Icon(
+                Icons.chevron_right,
+                size: 16.sp,
+                color: cs.onSurfaceVariant,
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
+  Future<void> _openDetailSheet(
+    BuildContext context, {
+    required String toolName,
+    required String? arguments,
+    required String? result,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.theme.cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20.r)),
+      ),
+      builder: (ctx) => _ToolCallDetailSheet(
+        toolName: toolName,
+        arguments: arguments,
+        result: result,
+      ),
+    );
+  }
 }
 
-Map<String, dynamic>? _tryParseToolData(String content) {
+/// 工具调用详情弹窗:参数 + 结果,JSON 尽量缩进美化后展示,可选中复制。
+class _ToolCallDetailSheet extends StatelessWidget {
+  final String toolName;
+  final String? arguments;
+  final String? result;
+
+  const _ToolCallDetailSheet({
+    required this.toolName,
+    required this.arguments,
+    required this.result,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = context.textTheme;
+    final cs = context.colorScheme;
+
+    void copyAll() {
+      Clipboard.setData(
+        ClipboardData(
+          text: '参数\n${_prettyJson(arguments) ?? '无'}\n\n'
+              '结果\n${_prettyJson(result) ?? '无结果'}',
+        ),
+      );
+      CreativeToast.success(
+        context,
+        title: '已复制',
+        message: '工具调用详情已复制到剪贴板',
+        direction: ToastDirection.bottom,
+      );
+    }
+
+    return ConstrainedBox(
+      // 结果可能很长,弹窗最多占 3/4 屏,内部滚动。
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ChatBottomSheetHandle(),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20.w, vertical: 4.h),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    toolName,
+                    style: textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(Icons.copy_outlined, size: 18.sp),
+                  color: cs.onSurfaceVariant,
+                  tooltip: '复制',
+                  onPressed: copyAll,
+                ),
+              ],
+            ),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                left: 20.w,
+                right: 20.w,
+                bottom: 20.h + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _section(context, '参数', _prettyJson(arguments) ?? '无'),
+                  SizedBox(height: 12.h),
+                  _section(context, '结果', _prettyJson(result) ?? '无结果'),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _section(BuildContext context, String label, String body) {
+    final textTheme = context.textTheme;
+    final cs = context.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: textTheme.bodySmall?.copyWith(
+            color: cs.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        SizedBox(height: 4.h),
+        Container(
+          width: double.infinity,
+          padding: EdgeInsets.all(10.w),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(8.r),
+          ),
+          child: SelectableText(
+            body,
+            style: textTheme.bodySmall?.copyWith(color: cs.onSurface),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// 工具的参数/结果落库时都是字符串,但历史数据里也可能是对象,统一成可展示文本。
+String? _asText(Object? value) {
+  if (value == null) return null;
+  return value is String ? value : jsonEncode(value);
+}
+
+/// JSON 字符串缩进美化;不是 JSON 就原样返回;空值返回 null 交给调用方兜底文案。
+String? _prettyJson(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
   try {
-    final decoded = jsonDecode(content);
-    return decoded is Map<String, dynamic> ? decoded : null;
+    return const JsonEncoder.withIndent('  ').convert(jsonDecode(raw));
   } on FormatException {
-    return null;
+    return raw;
   }
 }
 

@@ -12,6 +12,7 @@ import 'package:pocketmind/model/chat_message.dart';
 import 'package:pocketmind/model/chat_session.dart';
 import 'package:pocketmind/providers/infrastructure_providers.dart';
 import 'package:pocketmind/service/chat_service.dart';
+import 'package:pocketmind/util/a2ui_card_util.dart';
 import 'package:pocketmind/util/logger_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -749,14 +750,18 @@ class ChatSend extends _$ChatSend {
           }
           emitBlocks();
         case ChatToolCallStartEvent(:final toolCallId, :final toolName):
-          blocks.add(
-            ChatLiveBlock.toolCall(
-              toolCallId: toolCallId,
-              toolName: toolName,
-              done: false,
-            ),
-          );
-          emitBlocks();
+          // 卡片工具不生成进度提示:它的结果就是紧随其后的那张卡片,提示和卡片
+          // 同时挂着就是同一件事说两遍。见 [a2uiCardToolNames]。
+          if (!a2uiCardToolNames.contains(toolName)) {
+            blocks.add(
+              ChatLiveBlock.toolCall(
+                toolCallId: toolCallId,
+                toolName: toolName,
+                done: false,
+              ),
+            );
+            emitBlocks();
+          }
         case ChatToolCallEndEvent(:final toolCallId):
           final index = blocks.indexWhere(
             (b) => b is ChatLiveToolCallBlock && b.toolCallId == toolCallId,

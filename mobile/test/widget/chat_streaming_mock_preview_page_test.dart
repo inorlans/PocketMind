@@ -96,9 +96,10 @@ void main() {
 
       expect(find.text('好的，我先搜一下相关记忆。'), findsOneWidget);
       expect(find.text('找到了，给你一张卡片。'), findsOneWidget);
+      // 一次工具调用只占一块:TOOL_CALL 的参数并到配对的 TOOL_RESULT 上。
       expect(
         find.byType(ChatToolCallCard, skipOffstage: false),
-        findsNWidgets(2),
+        findsOneWidget,
       );
       expect(
         find.byType(A2uiCardMessage, skipOffstage: false),
