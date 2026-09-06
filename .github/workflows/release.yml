@@ -115,6 +115,36 @@ jobs:
           retention-days: 7
 
   # ─────────────────────────────────────────
+  # iOS 构建(仅编译验证, 无签名材料, 不产出可安装包)
+  # ─────────────────────────────────────────
+  build-ios:
+    name: Build iOS (no codesign)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout 代码
+        uses: actions/checkout@v4
+
+      - name: 设置 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.41.8'
+          channel: 'stable'
+          cache: true
+
+      - name: 安装依赖
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: 运行代码生成
+        working-directory: mobile
+        run: flutter pub run build_runner build --delete-conflicting-outputs
+
+      - name: 构建 iOS(不签名)
+        working-directory: mobile
+        run: flutter build ios --release --no-codesign
+
+  # ─────────────────────────────────────────
   # 上传产物到 GitHub Release（手动创建的 Release）
   # ─────────────────────────────────────────
   upload-to-release:

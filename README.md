@@ -109,21 +109,22 @@ https://github.com/user-attachments/assets/67c92ac7-dd09-41ac-a08a-35ee215b5ee4
 | 详情 | 新增 |
 |<img width="1264" height="685" alt="image" src="https://github.com/user-attachments/assets/e32e39fb-5b5c-4f8a-8ca6-430b7b0b90b3" />|<img width="1565" height="833" alt="image" src="https://github.com/user-attachments/assets/66970ded-95fc-4c4d-b7f9-922bf382c6f7" /> |
 ---
-> 目前只支持 Android，win ，没有苹果设备无法适配😭
+> 目前支持 Android、Windows。iOS/macOS 已完成适配（分享扩展、快捷指令均可用），但暂无对外分发渠道，需自行编译安装。
 
 ## 下载
-- 右侧 release 下载，目前已经发布0.2版本，正在努力coding
+- 右侧 release 下载，目前已经发布0.3版本，正在努力coding
 
 ## 计划
 - [x] 美化uxi
 - [x] 增加 win 的适配，处理数据的传输
+- [x] 适配 iOS/macOS
 - [x] ai对笔记内容的基本分析
 - [ ] 优化爬虫（已经支持 小红书、知乎、B站）
 - [x] AI对话的CRUD,fork 分支
 - [x] AI基础记忆
 - [ ] 支持视频、文件的转存
 - [ ] 添加智能的提醒功能(基础提醒已经完成)
-- [ ] AI其他的支持
+- [x] AI其他的支持
 
 
 ## 开发初衷
@@ -140,7 +141,7 @@ PocketMind 包含 Mobile 和 Backend 两部分。
 ### 前置要求
 * **Flutter SDK**: `^3.8.1`
 * 可以运行 flutter 项目的编辑器
-* **JDK**: `17+`
+* **JDK**: `21+`
 
 ### 1. 运行 App
 ```Bash
@@ -180,17 +181,21 @@ mobile/
 │   └── main_share.dart       # 分享扩展 (Share Extension) 入口
 ```
 ### 2. 启动后端
-后端负责 AI 解析。
+后端负责 AI 解析,要求 JDK 21+。
 ```bash
 cd backend
-cd src/main/resources
 
-# 复制模板文件进行对应修改
-cp application-template.yml application.yml
+# 复制模板文件并填入数据库/AI 密钥
+cp pocketmind-server/src/main/resources/application-template.yml pocketmind-server/src/main/resources/application.yml
 
-# 启动 docker，完成前置依赖
-sudo docker compose up -d
+# 起依赖服务 (postgres/redis/rabbitmq)
+docker compose up -d
 
-# 运行 springboot 项目
-./mvnw spring-boot:run
+# 首次运行需先把 common/framework 模块装进本地 maven 仓库
+./mvnw -pl pocketmind-common,pocketmind-framework,pocketmind-framework/framework-redis,pocketmind-framework/framework-rabbitmq -am install -DskipTests
+
+# 运行 springboot 项目 (必须在 pocketmind-server 目录下跑)
+cd pocketmind-server
+../mvnw spring-boot:run
 ```
+> 完整步骤(JDK21 临时指定、依赖排查等)见 [development-workflow.md](docs/workflows/development-workflow.md#后端工作流)。
