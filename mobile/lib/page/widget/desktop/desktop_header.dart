@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,6 +174,7 @@ class DesktopHeader extends ConsumerWidget {
   final VoidCallback? onSearchSubmit;
   final VoidCallback? onClear;
   final VoidCallback? onAddTap;
+  final VoidCallback? onDemoTap;
 
   const DesktopHeader({
     super.key,
@@ -181,6 +183,7 @@ class DesktopHeader extends ConsumerWidget {
     this.onSearchSubmit,
     this.onClear,
     this.onAddTap,
+    this.onDemoTap,
   });
 
   @override
@@ -199,22 +202,26 @@ class DesktopHeader extends ConsumerWidget {
       padding: EdgeInsets.fromLTRB(32.w, 0, rightPadding, 0),
       child: Row(
         children: [
-          // 搜索栏 - 居中对齐，限制最大宽度
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: _DesktopSearchBar(
-                  controller: searchController,
-                  focusNode: searchFocusNode,
-                  onSubmitted: onSearchSubmit,
-                  onClear: onClear,
+          // 窄桌面窗口无法同时容纳搜索框和右侧操作，避免把搜索框压到
+          // 不可用宽度；正常桌面宽度仍保持居中搜索框。
+          if (screenWidth >= 700)
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: _DesktopSearchBar(
+                    controller: searchController,
+                    focusNode: searchFocusNode,
+                    onSubmitted: onSearchSubmit,
+                    onClear: onClear,
+                  ),
                 ),
               ),
-            ),
-          ),
+            )
+          else
+            const Spacer(),
 
-          SizedBox(width: 24),
+          if (screenWidth >= 700) SizedBox(width: 24),
 
           // 右侧功能按钮组
           Row(
@@ -229,6 +236,13 @@ class DesktopHeader extends ConsumerWidget {
                     icon: const Icon(Icons.add),
                     label: const Text('新增'),
                   ),
+                ),
+              if (kDebugMode && onDemoTap != null)
+                IconButton(
+                  key: const ValueKey('desktop_a2ui_demo_button'),
+                  onPressed: onDemoTap,
+                  icon: const Icon(Icons.auto_awesome),
+                  tooltip: 'A2UI Demo',
                 ),
               const ThemeToggleButton(),
               const SizedBox(width: 8),

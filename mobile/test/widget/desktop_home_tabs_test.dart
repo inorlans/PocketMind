@@ -97,6 +97,10 @@ void main() {
 
     expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.byKey(const ValueKey('desktop_add_note_button')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('desktop_a2ui_demo_button')),
+      findsOneWidget,
+    );
     await tester.binding.setSurfaceSize(null);
   });
 

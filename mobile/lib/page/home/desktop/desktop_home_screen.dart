@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pocketmind/core/constants.dart';
-import 'package:pocketmind/model/category.dart';
 import 'package:pocketmind/model/note.dart';
 import 'package:pocketmind/page/home/widgets/category_grid.dart';
 import 'package:pocketmind/page/widget/note_item.dart';
@@ -17,6 +17,7 @@ import 'package:pocketmind/providers/nav_providers.dart';
 import 'package:pocketmind/providers/note_providers.dart';
 import 'package:pocketmind/providers/ui_providers.dart';
 import 'package:pocketmind/providers/app_config_provider.dart';
+import 'package:pocketmind/router/route_paths.dart';
 import 'package:pocketmind/util/logger_service.dart';
 import 'package:pocketmind/util/theme_data.dart';
 
@@ -85,6 +86,7 @@ class _DesktopHomeScreenState extends ConsumerState<DesktopHomeScreen>
                     onSearchSubmit: submitSearch,
                     onClear: clearSearch,
                     onAddTap: () => _showAddNotePage(context),
+                    onDemoTap: () => context.push(RoutePaths.genuiDemo),
                   ),
 
                 // 内容区域
