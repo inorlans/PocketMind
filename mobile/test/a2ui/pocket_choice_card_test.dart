@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui/genui.dart';
+import 'package:flutter_streaming_text_markdown/flutter_streaming_text_markdown.dart';
 import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
+import 'package:pocketmind/a2ui/pocket_primitives.dart';
 
 void main() {
   test('自定义 Catalog 暴露 PocketMind 业务组件', () {
@@ -93,5 +95,16 @@ void main() {
     expect(action['context'], {
       'selected': ['class-loader'],
     });
+  });
+
+  testWidgets('PocketText 继续渲染 Markdown，而不是显示原始标记', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: PocketText(text: '## 类加载器\n\n这是 **重点**。')),
+      ),
+    );
+
+    expect(find.byType(StreamingTextMarkdown), findsOneWidget);
+    expect(find.text('## 类加载器'), findsNothing);
   });
 }

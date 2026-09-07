@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_streaming_text_markdown/flutter_streaming_text_markdown.dart';
 import 'package:genui/genui.dart';
 import 'package:json_schema_builder/json_schema_builder.dart';
 import 'package:pocketmind/util/theme_data.dart';
@@ -50,11 +51,16 @@ class PocketText extends StatelessWidget {
       'caption' => textTheme.bodySmall,
       _ => textTheme.bodyMedium,
     };
-    return Text(
-      text,
-      style: style?.copyWith(
-        color: variant == 'caption' ? tokens.secondaryText : tokens.primaryText,
-      ),
+    final textStyle = style?.copyWith(
+      color: variant == 'caption' ? tokens.secondaryText : tokens.primaryText,
+    );
+    return StreamingTextMarkdown.chatGPT(
+      text: text,
+      markdownEnabled: true,
+      animationsEnabled: false,
+      isLoading: false,
+      padding: EdgeInsets.zero,
+      styleSheet: textStyle,
     );
   }
 }
