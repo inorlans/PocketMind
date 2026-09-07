@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PocketMind 自定义组件清单</title>
+    <style>
+      @font-face {
+        font-family: "WenKai PM";
+        src: url("../../mobile/assets/fonts/LXGWWenKaiLite-Regular.ttf") format("truetype");
+        font-display: swap;
+      }
+
+      @font-face {
+        font-family: "Merriweather PM";
+        src: url("../../mobile/assets/fonts/Merriweather-VariableFont_opsz,wdth,wght.ttf") format("truetype");
+        font-display: swap;
+      }
+
+      :root {
+        color-scheme: light;
+        --page: #f0f0ed;
+        --panel: #ffffff;
+        --surface: #f8f8f6;
+        --surface-raised: #ffffff;
+        --ink: #171717;
+        --muted: #73736e;
+        --line: #d9d9d4;
+        --soft-line: #e8e8e3;
+        --strong: #171717;
+        --strong-ink: #ffffff;
+        --soft: #e9e9e5;
+        --success: #555550;
+        --display: "Merriweather PM", Georgia, serif;
+        --body: "WenKai PM", "PingFang SC", sans-serif;
+        --mono: "SFMono-Regular", Consolas, monospace;
+        --shadow: 0 12px 34px rgba(0, 0, 0, 0.06);
+      }
+
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --page: #111111;
+        --panel: #1a1a1a;
+        --surface: #151515;
+        --surface-raised: #1c1c1c;
+        --ink: #f2f2ee;
+        --muted: #a0a09a;
+        --line: #3a3a37;
+        --soft-line: #2a2a27;
+        --strong: #f2f2ee;
+        --strong-ink: #111111;
+        --soft: #292925;
+        --success: #d4d4cc;
+        --shadow: 0 16px 42px rgba(0, 0, 0, 0.25);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        min-width: 320px;
+        margin: 0;
+        color: var(--ink);
+        background: var(--page);
+        font-family: var(--body);
+        transition: background 180ms ease, color 180ms ease;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      .page {
+        width: min(1180px, 100%);
+        margin: 0 auto;
+        padding: 32px 24px 60px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
+        padding-bottom: 24px;
+        border-bottom: 1px solid var(--line);
+      }
+
+      .topbar h1 {
+        margin: 0;
+        font-family: var(--display);
+        font-size: clamp(28px, 4vw, 44px);
+        font-weight: 650;
+        letter-spacing: -0.06em;
+        line-height: 1.1;
+      }
+
+      .topbar p {
+        max-width: 480px;
+        margin: 10px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+
+      .theme-switch {
+        display: inline-flex;
+        flex: 0 0 auto;
+        padding: 3px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel);
+      }
+
+      .theme-switch button {
+        min-width: 54px;
+        padding: 7px 10px;
+        border: 0;
+        border-radius: 999px;
+        color: var(--muted);
+        background: transparent;
+        font-size: 12px;
+      }
+
+      .theme-switch button[aria-pressed="true"] {
+        color: var(--strong-ink);
+        background: var(--strong);
+      }
+
+      .layout {
+        display: grid;
+        grid-template-columns: 190px minmax(0, 1fr);
+        gap: 34px;
+        align-items: start;
+        margin-top: 30px;
+      }
+
+      .component-nav {
+        position: sticky;
+        top: 20px;
+        padding: 15px 0;
+      }
+
+      .component-nav h2 {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.13em;
+      }
+
+      .component-nav a {
+        display: block;
+        padding: 9px 12px;
+        border-left: 2px solid transparent;
+        color: var(--muted);
+        font-size: 13px;
+        text-decoration: none;
+        transition: 160ms ease;
+        transition-property: background, border-color, color;
+      }
+
+      .component-nav a:hover,
+      .component-nav a.active {
+        border-left-color: var(--strong);
+        color: var(--ink);
+        background: var(--soft);
+      }
+
+      .component-list {
+        display: grid;
+        gap: 18px;
+      }
+
+      .component-section {
+        scroll-margin-top: 24px;
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+      }
+
+      .section-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 16px;
+        border-bottom: 1px solid var(--soft-line);
+      }
+
+      .section-head h2 {
+        margin: 0;
+        font-family: var(--display);
+        font-size: 23px;
+        letter-spacing: -0.05em;
+      }
+
+      .section-head p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+        line-height: 1.5;
+        text-align: right;
+      }
+
+      .preview {
+        margin-top: 18px;
+        padding: 24px;
+        border: 1px solid var(--soft-line);
+        border-radius: 13px;
+        background: var(--surface);
+      }
+
+      .demo-title {
+        margin: 0;
+        font-family: var(--display);
+        font-size: 28px;
+        letter-spacing: -0.055em;
+      }
+
+      .demo-body {
+        margin: 9px 0 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+      }
+
+      .demo-caption {
+        display: block;
+        margin-top: 12px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .demo-image {
+        display: grid;
+        min-height: 170px;
+        place-items: center;
+        border: 1px solid var(--line);
+        border-radius: 13px;
+        color: var(--muted);
+        background:
+          linear-gradient(135deg, transparent 49.5%, var(--line) 50%, transparent 50.5%),
+          linear-gradient(45deg, transparent 49.5%, var(--line) 50%, transparent 50.5%),
+          var(--surface-raised);
+        background-size: 30px 30px;
+        font-size: 13px;
+      }
+
+      .demo-card {
+        max-width: 480px;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: var(--surface-raised);
+      }
+
+      .demo-card h3 {
+        margin: 0;
+        font-family: var(--display);
+        font-size: 21px;
+        letter-spacing: -0.045em;
+      }
+
+      .demo-card p {
+        margin: 9px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.65;
+      }
+
+      .button-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .demo-button {
+        min-height: 40px;
+        padding: 0 17px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        color: var(--ink);
+        background: transparent;
+        font-size: 13px;
+      }
+
+      .demo-button.primary {
+        border-color: var(--strong);
+        color: var(--strong-ink);
+        background: var(--strong);
+      }
+
+      .demo-button.soft {
+        color: var(--ink);
+        background: var(--soft);
+      }
+
+      .field {
+        display: grid;
+        max-width: 500px;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .field input {
+        min-height: 44px;
+        padding: 0 13px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        outline: 0;
+        color: var(--ink);
+        background: var(--surface-raised);
+        font-size: 14px;
+      }
+
+      .field input:focus {
+        border-color: var(--strong);
+      }
+
+      .choice-list {
+        display: grid;
+        max-width: 520px;
+        gap: 9px;
+      }
+
+      .choice-option {
+        display: grid;
+        grid-template-columns: 28px minmax(0, 1fr) 18px;
+        align-items: center;
+        gap: 11px;
+        min-height: 64px;
+        padding: 10px 13px 10px 11px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        color: var(--ink);
+        background: transparent;
+        text-align: left;
+        transition: 160ms ease;
+        transition-property: background, border-color, color;
+      }
+
+      .choice-option:hover,
+      .choice-option[aria-pressed="true"] {
+        border-color: var(--strong);
+      }
+
+      .choice-option[aria-pressed="true"] {
+        color: var(--strong-ink);
+        background: var(--strong);
+      }
+
+      .choice-index {
+        display: grid;
+        width: 28px;
+        height: 28px;
+        place-items: center;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        font-family: var(--mono);
+        font-size: 10px;
+      }
+
+      .choice-copy strong,
+      .choice-copy span {
+        display: block;
+      }
+
+      .choice-copy strong {
+        font-size: 13px;
+      }
+
+      .choice-copy span {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .choice-option[aria-pressed="true"] .choice-copy span {
+        color: color-mix(in srgb, var(--strong-ink) 68%, transparent);
+      }
+
+      .choice-arrow {
+        color: var(--muted);
+        font-size: 16px;
+        text-align: right;
+      }
+
+      .check-list {
+        display: grid;
+        max-width: 520px;
+        gap: 8px;
+      }
+
+      .check-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 45px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        color: var(--ink);
+        background: var(--surface-raised);
+        font-size: 13px;
+      }
+
+      .check-item input {
+        width: 17px;
+        height: 17px;
+        accent-color: var(--strong);
+      }
+
+      .demo-list {
+        display: grid;
+        max-width: 560px;
+        gap: 0;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface-raised);
+      }
+
+      .demo-list li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        min-height: 58px;
+        padding: 9px 13px;
+        border-bottom: 1px solid var(--soft-line);
+      }
+
+      .demo-list li:last-child {
+        border-bottom: 0;
+      }
+
+      .list-main strong,
+      .list-main span {
+        display: block;
+      }
+
+      .list-main strong {
+        font-size: 13px;
+      }
+
+      .list-main span {
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .list-arrow {
+        color: var(--muted);
+        font-size: 16px;
+      }
+
+      .status-box {
+        display: flex;
+        align-items: flex-start;
+        gap: 11px;
+        max-width: 520px;
+        padding: 14px;
+        border: 1px solid var(--line);
+        border-radius: 11px;
+        color: var(--ink);
+        background: var(--surface-raised);
+      }
+
+      .status-mark {
+        display: grid;
+        width: 22px;
+        height: 22px;
+        place-items: center;
+        border: 1px solid currentColor;
+        border-radius: 50%;
+        color: var(--success);
+        font-family: var(--mono);
+        font-size: 11px;
+      }
+
+      .status-box strong,
+      .status-box span {
+        display: block;
+      }
+
+      .status-box strong {
+        font-size: 13px;
+      }
+
+      .status-box span {
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .choice-card {
+        max-width: 560px;
+        padding: 20px;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+        background: var(--surface-raised);
+      }
+
+      .choice-card h3 {
+        margin: 0;
+        font-family: var(--display);
+        font-size: 24px;
+        letter-spacing: -0.055em;
+      }
+
+      .choice-card > p {
+        margin: 8px 0 17px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .choice-card .choice-list {
+        max-width: none;
+      }
+
+      .card-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: 1px solid var(--soft-line);
+      }
+
+      @media (max-width: 760px) {
+        .topbar {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .theme-switch {
+          align-self: stretch;
+        }
+
+        .theme-switch button {
+          flex: 1;
+        }
+
+        .layout {
+          display: block;
+          margin-top: 22px;
+        }
+
+        .component-nav {
+          position: static;
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          overflow-x: auto;
+          padding: 0 0 16px;
+        }
+
+        .component-nav h2 {
+          display: none;
+        }
+
+        .component-nav a {
+          flex: 0 0 auto;
+          padding: 7px 10px;
+          border: 1px solid var(--line);
+          border-radius: 999px;
+        }
+
+        .component-nav a:hover,
+        .component-nav a.active {
+          border-color: var(--strong);
+          background: var(--strong);
+          color: var(--strong-ink);
+        }
+      }
+
+      @media (max-width: 480px) {
+        .page {
+          padding: 22px 14px 40px;
+        }
+
+        .component-section {
+          padding: 16px;
+        }
+
+        .section-head {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 7px;
+        }
+
+        .section-head p {
+          text-align: left;
+        }
+
+        .preview {
+          padding: 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <header class="topbar">
+        <div>
+          <h1>自定义组件清单</h1>
+          <p>每个组件独立展示。样式固定在 Flutter 客户端，模型只负责提供组件需要的数据。</p>
+        </div>
+        <div class="theme-switch" aria-label="选择主题">
+          <button type="button" data-theme-button="light" aria-pressed="true">浅色</button>
+          <button type="button" data-theme-button="dark" aria-pressed="false">深色</button>
+        </div>
+      </header>
+
+      <div class="layout">
+        <nav class="component-nav" aria-label="组件列表">
+          <h2>组件列表</h2>
+          <a class="active" href="#text">文本</a>
+          <a href="#image">图片</a>
+          <a href="#card">卡片</a>
+          <a href="#button">按钮</a>
+          <a href="#text-field">输入框</a>
+          <a href="#choice">选择项</a>
+          <a href="#checkbox">复选框</a>
+          <a href="#list">列表</a>
+          <a href="#status">状态提示</a>
+          <a href="#choice-card">选择卡片</a>
+        </nav>
+
+        <div class="component-list">
+          <section class="component-section" id="text">
+            <div class="section-head"><h2>文本</h2><p>标题、正文、辅助信息</p></div>
+            <div class="preview">
+              <h3 class="demo-title">一段标题文字</h3>
+              <p class="demo-body">这是正文内容，用来确认中文字体、行高、颜色和不同层级之间的关系。</p>
+              <span class="demo-caption">辅助信息 · 2026 年 9 月 7 日</span>
+            </div>
+          </section>
+
+          <section class="component-section" id="image">
+            <div class="section-head"><h2>图片</h2><p>封面、缩略图、头像</p></div>
+            <div class="preview"><div class="demo-image">图片预览区域</div><span class="demo-caption">图片说明文字</span></div>
+          </section>
+
+          <section class="component-section" id="card">
+            <div class="section-head"><h2>卡片</h2><p>固定容器样式</p></div>
+            <div class="preview">
+              <article class="demo-card">
+                <h3>笔记标题</h3>
+                <p>卡片只负责承载一组相关内容，圆角、边框、内边距和阴影由客户端固定。</p>
+                <span class="demo-caption">最近更新 · 5 分钟阅读</span>
+              </article>
+            </div>
+          </section>
+
+          <section class="component-section" id="button">
+            <div class="section-head"><h2>按钮</h2><p>主要操作、次要操作、文字操作</p></div>
+            <div class="preview"><div class="button-list"><button class="demo-button primary" type="button">主要操作</button><button class="demo-button soft" type="button">次要操作</button><button class="demo-button" type="button">文字操作</button></div></div>
+          </section>
+
+          <section class="component-section" id="text-field">
+            <div class="section-head"><h2>输入框</h2><p>标题、提示文字和输入状态</p></div>
+            <div class="preview"><label class="field"><span>搜索笔记</span><input type="text" placeholder="输入关键词" /></label></div>
+          </section>
+
+          <section class="component-section" id="choice">
+            <div class="section-head"><h2>选择项</h2><p>单选或多选的选项行</p></div>
+            <div class="preview">
+              <div class="choice-list" data-choice-list>
+                <button class="choice-option" type="button" aria-pressed="false"><span class="choice-index">一</span><span class="choice-copy"><strong>运行时机制</strong><span>了解代码如何被加载和执行</span></span><span class="choice-arrow">›</span></button>
+                <button class="choice-option" type="button" aria-pressed="false"><span class="choice-index">二</span><span class="choice-copy"><strong>架构取舍</strong><span>看看设计边界和实际代价</span></span><span class="choice-arrow">›</span></button>
+                <button class="choice-option" type="button" aria-pressed="false"><span class="choice-index">三</span><span class="choice-copy"><strong>实践清单</strong><span>直接给出可以验证的下一步</span></span><span class="choice-arrow">›</span></button>
+              </div>
+            </div>
+          </section>
+
+          <section class="component-section" id="checkbox">
+            <div class="section-head"><h2>复选框</h2><p>布尔选项和说明文字</p></div>
+            <div class="preview">
+              <div class="check-list"><label class="check-item"><input type="checkbox" checked />同步完成后提醒我</label><label class="check-item"><input type="checkbox" />只显示有摘要的笔记</label></div>
+            </div>
+          </section>
+
+          <section class="component-section" id="list">
+            <div class="section-head"><h2>列表</h2><p>重复内容的统一行样式</p></div>
+            <div class="preview">
+              <ul class="demo-list"><li><span class="list-main"><strong>同步架构笔记</strong><span>刚刚更新</span></span><span class="list-arrow">›</span></li><li><span class="list-main"><strong>A2UI 自定义组件</strong><span>昨天更新</span></span><span class="list-arrow">›</span></li><li><span class="list-main"><strong>阅读清单</strong><span>3 条未读</span></span><span class="list-arrow">›</span></li></ul>
+            </div>
+          </section>
+
+          <section class="component-section" id="status">
+            <div class="section-head"><h2>状态提示</h2><p>加载、完成、异常提示</p></div>
+            <div class="preview"><div class="status-box"><span class="status-mark">✓</span><div><strong>同步完成</strong><span>刚刚已经保存了 12 条内容</span></div></div></div>
+          </section>
+
+          <section class="component-section" id="choice-card">
+            <div class="section-head"><h2>选择卡片</h2><p>由多个固定组件组成的业务组件</p></div>
+            <div class="preview">
+              <article class="choice-card">
+                <h3>你想先深入哪一个方向？</h3>
+                <p>模型只提供标题和选项数据，卡片结构由客户端固定。</p>
+                <div class="choice-list" data-choice-list>
+                  <button class="choice-option" type="button" aria-pressed="false"><span class="choice-index">一</span><span class="choice-copy"><strong>运行时机制</strong><span>了解代码如何被加载和执行</span></span><span class="choice-arrow">›</span></button>
+                  <button class="choice-option" type="button" aria-pressed="false"><span class="choice-index">二</span><span class="choice-copy"><strong>架构取舍</strong><span>看看设计边界和实际代价</span></span><span class="choice-arrow">›</span></button>
+                </div>
+                <div class="card-actions"><button class="demo-button soft" type="button">换一批</button><button class="demo-button primary" type="button">确认选择</button></div>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const root = document.documentElement;
+      const themeButtons = document.querySelectorAll("[data-theme-button]");
+
+      themeButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const theme = button.dataset.themeButton;
+          root.dataset.theme = theme;
+          themeButtons.forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+        });
+      });
+
+      document.querySelectorAll("[data-choice-list]").forEach((list) => {
+        const choices = list.querySelectorAll(".choice-option");
+        choices.forEach((choice) => {
+          choice.addEventListener("click", () => {
+            choices.forEach((item) => item.setAttribute("aria-pressed", String(item === choice)));
+          });
+        });
+      });
+
+      const sections = document.querySelectorAll(".component-section");
+      const links = document.querySelectorAll(".component-nav a");
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          links.forEach((link) => link.classList.toggle("active", link.getAttribute("href") === `#${entry.target.id}`));
+        });
+      }, { rootMargin: "-20% 0px -70% 0px" });
+      sections.forEach((section) => observer.observe(section));
+    </script>
+  </body>
+</html>

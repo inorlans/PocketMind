@@ -120,8 +120,11 @@ class AppColors extends ThemeExtension<AppColors> {
       glassBackground: Color.lerp(glassBackground, other.glassBackground, t)!,
       glassBorder: Color.lerp(glassBorder, other.glassBorder, t)!,
       glassShadow: Color.lerp(glassShadow, other.glassShadow, t)!,
-      overlayForeground:
-          Color.lerp(overlayForeground, other.overlayForeground, t)!,
+      overlayForeground: Color.lerp(
+        overlayForeground,
+        other.overlayForeground,
+        t,
+      )!,
       barrierColor: Color.lerp(barrierColor, other.barrierColor, t)!,
     );
   }
@@ -161,6 +164,149 @@ const darkAppColors = AppColors(
   glassShadow: Color(0x4D000000), // black 30%
   overlayForeground: Color(0xFFFFFFFF),
   barrierColor: Color(0x80000000), // black 50%
+);
+
+/// A2UI 自定义组件的黑白设计 token。
+class A2uiThemeTokens extends ThemeExtension<A2uiThemeTokens> {
+  const A2uiThemeTokens({
+    required this.surface,
+    required this.surfaceRaised,
+    required this.border,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.selectedSurface,
+    required this.selectedText,
+    required this.controlSurface,
+    required this.controlBorder,
+    required this.success,
+    required this.cardRadius,
+    required this.optionRadius,
+    required this.componentGap,
+  });
+
+  /// A2UI Surface 的背景色。
+  final Color surface;
+
+  /// 卡片和输入控件的抬升背景色。
+  final Color surfaceRaised;
+
+  /// 组件边框颜色。
+  final Color border;
+
+  /// 主要文字颜色。
+  final Color primaryText;
+
+  /// 次要文字颜色。
+  final Color secondaryText;
+
+  /// 选中控件的背景色。
+  final Color selectedSurface;
+
+  /// 选中控件上的文字颜色。
+  final Color selectedText;
+
+  /// 输入控件背景色。
+  final Color controlSurface;
+
+  /// 输入控件边框颜色。
+  final Color controlBorder;
+
+  /// 成功状态颜色。
+  final Color success;
+
+  /// 卡片圆角。
+  final double cardRadius;
+
+  /// 选项行圆角。
+  final double optionRadius;
+
+  /// 组件之间的默认间距。
+  final double componentGap;
+
+  @override
+  A2uiThemeTokens copyWith({
+    Color? surface,
+    Color? surfaceRaised,
+    Color? border,
+    Color? primaryText,
+    Color? secondaryText,
+    Color? selectedSurface,
+    Color? selectedText,
+    Color? controlSurface,
+    Color? controlBorder,
+    Color? success,
+    double? cardRadius,
+    double? optionRadius,
+    double? componentGap,
+  }) {
+    return A2uiThemeTokens(
+      surface: surface ?? this.surface,
+      surfaceRaised: surfaceRaised ?? this.surfaceRaised,
+      border: border ?? this.border,
+      primaryText: primaryText ?? this.primaryText,
+      secondaryText: secondaryText ?? this.secondaryText,
+      selectedSurface: selectedSurface ?? this.selectedSurface,
+      selectedText: selectedText ?? this.selectedText,
+      controlSurface: controlSurface ?? this.controlSurface,
+      controlBorder: controlBorder ?? this.controlBorder,
+      success: success ?? this.success,
+      cardRadius: cardRadius ?? this.cardRadius,
+      optionRadius: optionRadius ?? this.optionRadius,
+      componentGap: componentGap ?? this.componentGap,
+    );
+  }
+
+  @override
+  A2uiThemeTokens lerp(ThemeExtension<A2uiThemeTokens>? other, double t) {
+    if (other is! A2uiThemeTokens) return this;
+    return A2uiThemeTokens(
+      surface: Color.lerp(surface, other.surface, t)!,
+      surfaceRaised: Color.lerp(surfaceRaised, other.surfaceRaised, t)!,
+      border: Color.lerp(border, other.border, t)!,
+      primaryText: Color.lerp(primaryText, other.primaryText, t)!,
+      secondaryText: Color.lerp(secondaryText, other.secondaryText, t)!,
+      selectedSurface: Color.lerp(selectedSurface, other.selectedSurface, t)!,
+      selectedText: Color.lerp(selectedText, other.selectedText, t)!,
+      controlSurface: Color.lerp(controlSurface, other.controlSurface, t)!,
+      controlBorder: Color.lerp(controlBorder, other.controlBorder, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      cardRadius: cardRadius + (other.cardRadius - cardRadius) * t,
+      optionRadius: optionRadius + (other.optionRadius - optionRadius) * t,
+      componentGap: componentGap + (other.componentGap - componentGap) * t,
+    );
+  }
+}
+
+const lightA2uiThemeTokens = A2uiThemeTokens(
+  surface: Color(0xFFF8F8F6),
+  surfaceRaised: Color(0xFFFFFFFF),
+  border: Color(0xFFD9D9D4),
+  primaryText: Color(0xFF171717),
+  secondaryText: Color(0xFF73736E),
+  selectedSurface: Color(0xFF171717),
+  selectedText: Color(0xFFFFFFFF),
+  controlSurface: Color(0xFFF8F8F6),
+  controlBorder: Color(0xFFD9D9D4),
+  success: Color(0xFF555550),
+  cardRadius: 16,
+  optionRadius: 12,
+  componentGap: 10,
+);
+
+const darkA2uiThemeTokens = A2uiThemeTokens(
+  surface: Color(0xFF151515),
+  surfaceRaised: Color(0xFF1C1C1C),
+  border: Color(0xFF3A3A37),
+  primaryText: Color(0xFFF2F2EE),
+  secondaryText: Color(0xFFA0A09A),
+  selectedSurface: Color(0xFFF2F2EE),
+  selectedText: Color(0xFF111111),
+  controlSurface: Color(0xFF151515),
+  controlBorder: Color(0xFF3A3A37),
+  success: Color(0xFFD4D4CC),
+  cardRadius: 16,
+  optionRadius: 12,
+  componentGap: 10,
 );
 
 class SharePageThemeColors extends ThemeExtension<SharePageThemeColors> {
@@ -254,7 +400,8 @@ class CategoryHomeColors extends ThemeExtension<CategoryHomeColors> {
     List<Color>? topGlowGradient,
   }) {
     return CategoryHomeColors(
-      unifiedHomeBackground: unifiedHomeBackground ?? this.unifiedHomeBackground,
+      unifiedHomeBackground:
+          unifiedHomeBackground ?? this.unifiedHomeBackground,
       unifiedHomeGradient: unifiedHomeGradient ?? this.unifiedHomeGradient,
       pageBackground: pageBackground ?? this.pageBackground,
       pageRadialA: pageRadialA ?? this.pageRadialA,
@@ -500,6 +647,7 @@ final ThemeData calmBeigeTheme = ThemeData(
   extensions: const <ThemeExtension<dynamic>>[
     lightShareColors,
     lightAppColors,
+    lightA2uiThemeTokens,
     lightChatBubbleColors,
     lightCategoryHomeColors,
   ],
@@ -629,6 +777,7 @@ final ThemeData quietNightTheme = ThemeData(
   extensions: const <ThemeExtension<dynamic>>[
     darkShareColors,
     darkAppColors,
+    darkA2uiThemeTokens,
     darkChatBubbleColors,
     darkCategoryHomeColors,
   ],
@@ -766,6 +915,11 @@ extension ThemeContextExt on BuildContext {
   AppColors get appColors =>
       Theme.of(this).extension<AppColors>() ??
       (isDark ? darkAppColors : lightAppColors);
+
+  /// A2UI 自定义组件 token。
+  A2uiThemeTokens get a2uiTokens =>
+      Theme.of(this).extension<A2uiThemeTokens>() ??
+      (isDark ? darkA2uiThemeTokens : lightA2uiThemeTokens);
 
   /// 分享页专属配色
   /// 未注册时回退到对应亮/暗默认值，确保不崩溃

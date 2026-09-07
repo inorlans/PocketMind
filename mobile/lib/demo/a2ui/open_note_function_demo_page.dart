@@ -1,7 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:genui/genui.dart' show A2uiMessage, basicCatalogId;
+import 'package:genui/genui.dart' show A2uiMessage;
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/page/chat/widgets/chat_message_widgets.dart';
 import 'package:pocketmind/util/a2ui_card_util.dart';
 
@@ -28,7 +29,10 @@ class OpenNoteFunctionDemoPage extends StatelessWidget {
     final raw = [
       {
         'version': 'v0.9',
-        'createSurface': {'surfaceId': _surfaceId, 'catalogId': basicCatalogId},
+        'createSurface': {
+          'surfaceId': _surfaceId,
+          'catalogId': pocketMindA2uiCatalogId,
+        },
       },
       {
         'version': 'v0.9',
@@ -37,49 +41,21 @@ class OpenNoteFunctionDemoPage extends StatelessWidget {
           'components': [
             {
               'id': 'root',
-              'component': 'Column',
-              'children': ['title', 'note1Button', 'note2Button'],
-              'align': 'stretch',
-            },
-            {
-              'id': 'title',
-              'component': 'Text',
-              'text': '点击笔记跳转详情页(本地 functionCall,不联网)',
-              'variant': 'h4',
-            },
-            {
-              'id': 'note1Button',
-              'component': 'Button',
-              'variant': 'primary',
-              'child': 'note1Label',
-              'action': {
-                'functionCall': {
-                  'call': 'openNote',
-                  'args': {
-                    'noteUuid': 'demo-note-1',
-                    'title': '示例笔记 A',
-                    'content': '这是 openNote 本地函数验证用的示例内容 A。',
-                  },
+              'component': 'PocketNoteActionList',
+              'title': '点击笔记跳转详情页（本地处理，不联网）',
+              'notes': [
+                {
+                  'noteUuid': 'demo-note-1',
+                  'title': '示例笔记 A',
+                  'content': '这是 openNote 本地函数验证用的示例内容 A。',
                 },
-              },
-            },
-            {'id': 'note1Label', 'component': 'Text', 'text': '打开《示例笔记 A》'},
-            {
-              'id': 'note2Button',
-              'component': 'Button',
-              'child': 'note2Label',
-              'action': {
-                'functionCall': {
-                  'call': 'openNote',
-                  'args': {
-                    'noteUuid': 'demo-note-2',
-                    'title': '示例笔记 B',
-                    'content': '这是 openNote 本地函数验证用的示例内容 B。',
-                  },
+                {
+                  'noteUuid': 'demo-note-2',
+                  'title': '示例笔记 B',
+                  'content': '这是 openNote 本地函数验证用的示例内容 B。',
                 },
-              },
+              ],
             },
-            {'id': 'note2Label', 'component': 'Text', 'text': '打开《示例笔记 B》'},
           ],
         },
       },

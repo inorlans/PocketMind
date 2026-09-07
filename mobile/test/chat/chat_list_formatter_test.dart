@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:genui/genui.dart' show basicCatalogId;
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/model/chat_message.dart';
 import 'package:pocketmind/page/chat/chat_list/chat_list_formatter.dart';
 import 'package:pocketmind/page/chat/chat_list/chat_list_item.dart';
@@ -16,7 +16,7 @@ ChatMessage _msg(String uuid, String role, {String messageType = 'TEXT'}) {
     ..content = uuid;
 }
 
-const String _standardCatalogId = basicCatalogId;
+const String _customCatalogId = pocketMindA2uiCatalogId;
 
 ChatMessage _cardMsg(String uuid, String surfaceId) {
   return ChatMessage()
@@ -26,7 +26,7 @@ ChatMessage _cardMsg(String uuid, String surfaceId) {
     ..messageType = 'TOOL_RESULT'
     ..content = jsonEncode({
       'version': 'v0.9',
-      'createSurface': {'surfaceId': surfaceId, 'catalogId': _standardCatalogId},
+      'createSurface': {'surfaceId': surfaceId, 'catalogId': _customCatalogId},
     });
 }
 
@@ -57,7 +57,7 @@ ChatMessage _wrappedCardMsg(String uuid, String toolCallId, String surfaceId) {
         'version': 'v0.9',
         'createSurface': {
           'surfaceId': surfaceId,
-          'catalogId': _standardCatalogId,
+          'catalogId': _customCatalogId,
         },
       }),
     });
@@ -100,9 +100,10 @@ ChatMessage _toolResultMsg(
 }
 
 List<ChatListMessageItem> _messageItems(List<ChatMessage> messages) {
-  return buildChatListItems(messages: messages, sendState: const ChatSendState.idle())
-      .whereType<ChatListMessageItem>()
-      .toList();
+  return buildChatListItems(
+    messages: messages,
+    sendState: const ChatSendState.idle(),
+  ).whereType<ChatListMessageItem>().toList();
 }
 
 void main() {
@@ -197,7 +198,10 @@ void main() {
     });
 
     test('普通文本消息不受影响,lockedDataModel 始终为 null', () {
-      final items = _messageItems([_msg('u1', 'USER'), _msg('a1', 'ASSISTANT')]);
+      final items = _messageItems([
+        _msg('u1', 'USER'),
+        _msg('a1', 'ASSISTANT'),
+      ]);
       final byUuid = {for (final item in items) item.message.uuid: item};
       expect(byUuid['u1']!.lockedDataModel, isNull);
       expect(byUuid['a1']!.lockedDataModel, isNull);

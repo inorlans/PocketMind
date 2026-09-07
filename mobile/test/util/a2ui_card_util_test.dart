@@ -2,17 +2,19 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:genui/genui.dart';
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/util/a2ui_card_util.dart';
 
 void main() {
   group('tryParseA2uiCard', () {
     test('单条合法 A2UI createSurface JSON → 解析成功', () {
-      const content = '''
+      const content =
+          '''
       {
         "version": "v0.9",
         "createSurface": {
           "surfaceId": "s1",
-          "catalogId": "$basicCatalogId"
+          "catalogId": "$pocketMindA2uiCatalogId"
         }
       }
       ''';
@@ -23,10 +25,11 @@ void main() {
     });
 
     test('createSurface + updateComponents + updateDataModel 数组 → 依序解析成功', () {
-      const content = '''
+      const content =
+          '''
       [
         {"version":"v0.9","createSurface":{"surfaceId":"s1",
-          "catalogId":"$basicCatalogId"}},
+          "catalogId":"$pocketMindA2uiCatalogId"}},
         {"version":"v0.9","updateComponents":{"surfaceId":"s1",
           "components":[{"id":"root","component":"Column","children":["title"]},
           {"id":"title","component":"Text","text":{"path":"/title"},"variant":"h2"}]}},
@@ -53,10 +56,11 @@ void main() {
     });
 
     test('数组中混入非法元素 → 整体判别为假', () {
-      const content = '''
+      const content =
+          '''
       [
         {"version":"v0.9","createSurface":{"surfaceId":"s1",
-          "catalogId":"$basicCatalogId"}},
+          "catalogId":"$pocketMindA2uiCatalogId"}},
         {"toolCallId":"call_1","name":"searchMemory","result":"不是 A2UI 消息"}
       ]
       ''';
@@ -86,7 +90,7 @@ void main() {
           'version': 'v0.9',
           'createSurface': {
             'surfaceId': 'choice-card-1',
-            'catalogId': basicCatalogId,
+            'catalogId': pocketMindA2uiCatalogId,
           },
         },
         {
@@ -123,7 +127,7 @@ void main() {
         'version': 'v0.9',
         'createSurface': {
           'surfaceId': 's1',
-          'catalogId': basicCatalogId,
+          'catalogId': pocketMindA2uiCatalogId,
         },
       });
       final content = jsonEncode({

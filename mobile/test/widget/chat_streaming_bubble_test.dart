@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:genui/genui.dart' show Surface, basicCatalogId;
+import 'package:genui/genui.dart' show Surface;
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/page/chat/widgets/chat_message_widgets.dart';
 import 'package:pocketmind/providers/chat_providers.dart';
 import 'package:pocketmind/util/theme_data.dart';
@@ -30,9 +31,7 @@ void main() {
       expect(find.text('…'), findsOneWidget);
     });
 
-    testWidgets('文本块按累积内容渲染,工具调用块显示调用中/已完成,A2UI 块渲染 Surface', (
-      tester,
-    ) async {
+    testWidgets('文本块按累积内容渲染,工具调用块显示调用中/已完成,A2UI 块渲染 Surface', (tester) async {
       const surfaceId = 'live-card';
       final blocks = [
         const ChatLiveBlock.text('好的，我先搜一下'),
@@ -43,7 +42,7 @@ void main() {
         ),
         ChatLiveBlock.a2ui([
           '{"version":"v0.9","createSurface":{"surfaceId":"$surfaceId",'
-              '"catalogId":"$basicCatalogId"}}',
+              '"catalogId":"$pocketMindA2uiCatalogId"}}',
         ]),
       ];
 

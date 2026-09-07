@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:genui/genui.dart' show basicCatalogId;
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/model/chat_message.dart';
 
 /// 块序列渲染(文本 + 工具卡片 + A2UI 卡片混排)的固定 mock 消息集,供
@@ -68,17 +68,15 @@ ChatMessage _toolResultMessage(String sessionUuid, String uuid) {
         '{"toolCallId":"call_1","name":"searchMemory","result":"命中 3 条相关记忆"}';
 }
 
-const String _standardCatalogId = basicCatalogId;
+const String _customCatalogId = pocketMindA2uiCatalogId;
 
-/// A2UI 卡片一:带 [ChoicePicker] + [Button] 的可交互选择卡片,套在
-/// [Card] 组件里(不是裸 Text),这样在消息列表里能一眼看出"这是一张卡片"
-/// 而不是普通文字。
+/// A2UI 卡片一:使用 PocketMind 自定义选择卡片。
 ChatMessage _choiceCardMessage(String sessionUuid, String uuid) {
   const surfaceId = 'choice-card';
   final operations = [
     {
       'version': 'v0.9',
-      'createSurface': {'surfaceId': surfaceId, 'catalogId': _standardCatalogId},
+      'createSurface': {'surfaceId': surfaceId, 'catalogId': _customCatalogId},
     },
     {
       'version': 'v0.9',
@@ -87,48 +85,21 @@ ChatMessage _choiceCardMessage(String sessionUuid, String uuid) {
         'components': [
           {
             'id': 'root',
-            'component': 'Column',
-            'children': ['choiceCard'],
-          },
-          {'id': 'choiceCard', 'component': 'Card', 'child': 'choiceColumn'},
-          {
-            'id': 'choiceColumn',
-            'component': 'Column',
-            'children': ['choiceTitle', 'topicPicker', 'deepButton'],
-            'align': 'stretch',
-          },
-          {
-            'id': 'choiceTitle',
-            'component': 'Text',
-            'text': '想深入哪个方向?',
-            'variant': 'h4',
-          },
-          {
-            'id': 'topicPicker',
-            'component': 'ChoicePicker',
-            'label': '深入方向',
-            'variant': 'mutuallyExclusive',
-            'value': {'path': '/choice/topic'},
-            'options': [
-              {'label': '热修复原理', 'value': '热修复原理'},
-              {'label': '自定义 ClassLoader', 'value': '自定义 ClassLoader'},
+            'component': 'PocketChoiceCard',
+            'title': '想深入哪个方向?',
+            'items': [
+              {
+                'value': 'hotfix',
+                'title': '热修复原理',
+                'description': '了解运行时替换的基本机制',
+              },
+              {
+                'value': 'class-loader',
+                'title': '自定义 ClassLoader',
+                'description': '看看类加载边界如何设计',
+              },
             ],
           },
-          {
-            'id': 'deepButton',
-            'component': 'Button',
-            'variant': 'primary',
-            'child': 'deepButtonLabel',
-            'action': {
-              'event': {
-                'name': 'deep_dive',
-                'context': {
-                  'topic': {'path': '/choice/topic'},
-                },
-              },
-            },
-          },
-          {'id': 'deepButtonLabel', 'component': 'Text', 'text': '展开讲解'},
         ],
       },
     },
@@ -141,14 +112,13 @@ ChatMessage _choiceCardMessage(String sessionUuid, String uuid) {
     ..content = jsonEncode(operations);
 }
 
-/// A2UI 卡片二:另一个独立 surfaceId 的静态信息卡片(同样套 [Card] 组件),
-/// 用来验证同屏多条 Surface 不互相干扰。
+/// A2UI 卡片二:另一个独立 surfaceId 的自定义信息卡片。
 ChatMessage _infoCardMessage(String sessionUuid, String uuid) {
   const surfaceId = 'info-card';
   final operations = [
     {
       'version': 'v0.9',
-      'createSurface': {'surfaceId': surfaceId, 'catalogId': _standardCatalogId},
+      'createSurface': {'surfaceId': surfaceId, 'catalogId': _customCatalogId},
     },
     {
       'version': 'v0.9',
@@ -157,26 +127,9 @@ ChatMessage _infoCardMessage(String sessionUuid, String uuid) {
         'components': [
           {
             'id': 'root',
-            'component': 'Column',
-            'children': ['infoCard'],
-          },
-          {'id': 'infoCard', 'component': 'Card', 'child': 'infoColumn'},
-          {
-            'id': 'infoColumn',
-            'component': 'Column',
-            'children': ['infoTitle', 'infoBody'],
-            'align': 'stretch',
-          },
-          {
-            'id': 'infoTitle',
-            'component': 'Text',
-            'text': '第二张卡片',
-            'variant': 'h4',
-          },
-          {
-            'id': 'infoBody',
-            'component': 'Text',
-            'text': {'path': '/body'},
+            'component': 'PocketInfoCard',
+            'title': '第二张卡片',
+            'body': {'path': '/body'},
           },
         ],
       },

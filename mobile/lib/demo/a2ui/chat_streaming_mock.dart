@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:genui/genui.dart' show basicCatalogId;
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/api/models/chat_models.dart';
 import 'package:pocketmind/model/chat_message.dart';
 
@@ -21,7 +21,10 @@ const String _surfaceId = 'streaming-mock-card';
 List<String> _chatStreamingMockA2uiChunks() => [
   jsonEncode({
     'version': 'v0.9',
-    'createSurface': {'surfaceId': _surfaceId, 'catalogId': basicCatalogId},
+    'createSurface': {
+      'surfaceId': _surfaceId,
+      'catalogId': pocketMindA2uiCatalogId,
+    },
   }),
   jsonEncode({
     'version': 'v0.9',
@@ -30,23 +33,10 @@ List<String> _chatStreamingMockA2uiChunks() => [
       'components': [
         {
           'id': 'root',
-          'component': 'Column',
-          'children': ['streamCard'],
+          'component': 'PocketInfoCard',
+          'title': '流式搭建的卡片',
+          'body': {'path': '/body'},
         },
-        {'id': 'streamCard', 'component': 'Card', 'child': 'streamColumn'},
-        {
-          'id': 'streamColumn',
-          'component': 'Column',
-          'children': ['streamTitle', 'streamBody'],
-          'align': 'stretch',
-        },
-        {
-          'id': 'streamTitle',
-          'component': 'Text',
-          'text': '流式搭建的卡片',
-          'variant': 'h4',
-        },
-        {'id': 'streamBody', 'component': 'Text', 'text': {'path': '/body'}},
       ],
     },
   }),

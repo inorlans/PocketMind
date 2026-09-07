@@ -17,8 +17,9 @@ import java.util.UUID;
 /**
  * A2UI 选择卡片渲染工具——把模型给出的候选项渲染成一张可点击单选的卡片。
  *
- * <p>组件怎么摆放（用 Column/Card/ChoicePicker/Button 拼出什么样的界面）完全写死在
- * 这个类里，模型调用时只传业务数据（标题 + 候选项列表），不会接触任何组件 schema。
+ * <p>组件怎么摆放、如何交互以及具体视觉样式完全写死在移动端的
+ * {@code PocketChoiceCard} 中，模型调用时只传业务数据（标题 + 候选项列表），
+ * 不会接触任何组件 schema。
  * 这样既不占用模型上下文，也不会因为模型拼错组件结构而产出前端无法渲染的卡片。
  *
  * <p>卡片渲染本身不需要按用户维度查数据，但为了跟同类请求级工具集（记忆/资源）保持
@@ -27,14 +28,9 @@ import java.util.UUID;
 @Slf4j
 public class A2uiChoiceCardToolSet {
 
-    /**
-     * 前端 A2UI 客户端内置识别的标准 catalog id，必须和移动端 genui 包导出的
-     * {@code basicCatalogId} 常量字符串完全一致，否则客户端 SurfaceController
-     * 找不到匹配的 catalog，卡片会渲染失败。genui 曾在 0.9.0 把这个 URL 从
-     * standard_catalog.json 改成 basic_catalog.json（未在 CHANGELOG 提及），
-     * 升级 mobile 端 genui 版本时要顺带核对这个值有没有变。
-     */
-    private static final String STANDARD_CATALOG_ID = "https://a2ui.org/specification/v0_9/basic_catalog.json";
+    /** PocketMind 自定义 Catalog 的稳定标识，必须和移动端保持一致。 */
+    private static final String POCKETMIND_CATALOG_ID =
+            "https://pocketmind.app/a2ui/catalogs/pocketmind/v1.json";
 
     private final ObjectMapper objectMapper;
 
@@ -82,7 +78,7 @@ public class A2uiChoiceCardToolSet {
     private Map<String, Object> createSurfaceMessage(String surfaceId) {
         Map<String, Object> createSurface = new LinkedHashMap<>();
         createSurface.put("surfaceId", surfaceId);
-        createSurface.put("catalogId", STANDARD_CATALOG_ID);
+        createSurface.put("catalogId", POCKETMIND_CATALOG_ID);
 
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("version", "v0.9");
@@ -97,44 +93,20 @@ public class A2uiChoiceCardToolSet {
      */
     private Map<String, Object> updateComponentsMessage(String surfaceId, String title, List<ChoiceCardItem> items) {
         List<Map<String, Object>> components = new ArrayList<>();
-        components.add(component("root", "Column", Map.of("children", List.of("card"))));
-        components.add(component("card", "Card", Map.of("child", "column")));
-        components.add(component("column", "Column", Map.of(
-                "children", List.of("title", "picker", "submitButton", "regenerateButton"),
-                "align", "stretch")));
-        components.add(component("title", "Text", Map.of("text", title, "variant", "h4")));
-
         List<Map<String, Object>> options = new ArrayList<>();
-        for (int i = 0; i < items.size(); i++) {
-            ChoiceCardItem item = items.get(i);
-            String label = item.description() == null || item.description().isBlank()
-                    ? item.title()
-                    : item.title() + "：" + item.description();
-            // value 用标题本身而不是 option-N 索引：用户选完提交回来的 dataModel 会随消息
-            // 喂回模型，索引对模型无意义，标题才让模型知道用户到底选了什么（D7）。
-            options.add(Map.of("label", label, "value", item.title()));
+        for (ChoiceCardItem item : items) {
+            Map<String, Object> option = new LinkedHashMap<>();
+            // value 使用业务标题，提交后模型可以直接理解用户选中了哪一项。
+            option.put("value", item.title());
+            option.put("title", item.title());
+            option.put("description", item.description() == null ? "" : item.description());
+            options.add(option);
         }
-        components.add(component("picker", "ChoicePicker", Map.of(
-                "label", "请选择",
-                "variant", "mutuallyExclusive",
-                "options", options,
-                "value", Map.of("path", "/choice/selected"))));
 
-        components.add(component("submitButton", "Button", Map.of(
-                "variant", "primary",
-                "child", "submitLabel",
-                "action", Map.of("event", Map.of(
-                        "name", "submit_choice",
-                        "context", Map.of("selected", Map.of("path", "/choice/selected")))))));
-        components.add(component("submitLabel", "Text", Map.of("text", "确认选择")));
-
-        // 换一批:不绑定任何数据路径,action.event 没有 context——点击后 dataModel 不会
-        // 变化,模型只能靠 actionName 本身知道用户想要什么(这是它存在的意义,不是遗漏)。
-        components.add(component("regenerateButton", "Button", Map.of(
-                "variant", "secondary",
-                "child", "regenerateLabel",
-                "action", Map.of("event", Map.of("name", "regenerate_choices")))));
-        components.add(component("regenerateLabel", "Text", Map.of("text", "换一批")));
+        Map<String, Object> cardProperties = new LinkedHashMap<>();
+        cardProperties.put("title", title);
+        cardProperties.put("items", options);
+        components.add(component("root", "PocketChoiceCard", cardProperties));
 
         Map<String, Object> updateComponents = new LinkedHashMap<>();
         updateComponents.put("surfaceId", surfaceId);
