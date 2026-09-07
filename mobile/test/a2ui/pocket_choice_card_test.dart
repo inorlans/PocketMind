@@ -9,6 +9,9 @@ void main() {
   test('自定义 Catalog 暴露 PocketMind 业务组件', () {
     expect(pocketMindA2uiCatalog.catalogId, pocketMindA2uiCatalogId);
     expect(pocketMindA2uiCatalog.items.map((item) => item.name), [
+      'PocketColumn',
+      'PocketText',
+      'PocketButton',
       'PocketChoiceCard',
       'PocketInfoCard',
       'PocketNoteActionList',

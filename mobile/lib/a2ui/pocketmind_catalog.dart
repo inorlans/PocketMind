@@ -4,6 +4,7 @@ import 'package:json_schema_builder/json_schema_builder.dart';
 import 'package:pocketmind/a2ui/pocket_choice_card.dart';
 import 'package:pocketmind/a2ui/pocket_info_card.dart';
 import 'package:pocketmind/a2ui/pocket_note_action_list.dart';
+import 'package:pocketmind/a2ui/pocket_primitives.dart';
 import 'package:pocketmind/model/note.dart';
 import 'package:pocketmind/router/app_router.dart';
 import 'package:pocketmind/router/route_paths.dart';
@@ -39,6 +40,8 @@ final pocketChoiceCardCatalogItem = CatalogItem(
           required: ['value', 'title', 'description'],
         ),
       ),
+      'submitAction': S.string(description: '确认按钮事件名。'),
+      'regenerateAction': S.string(description: '换一批按钮事件名。'),
     },
     required: ['title', 'items'],
   ),
@@ -46,6 +49,9 @@ final pocketChoiceCardCatalogItem = CatalogItem(
     final data = itemContext.data as JsonMap;
     final title = data['title'] as String? ?? '';
     final options = _parseChoiceOptions(data['items']);
+    final submitAction = data['submitAction'] as String? ?? 'submit_choice';
+    final regenerateAction =
+        data['regenerateAction'] as String? ?? 'regenerate_choices';
 
     return BoundObject(
       dataContext: itemContext.dataContext,
@@ -64,7 +70,7 @@ final pocketChoiceCardCatalogItem = CatalogItem(
           onRegenerate: () {
             itemContext.dispatchEvent(
               UserActionEvent(
-                name: 'regenerate_choices',
+                name: regenerateAction,
                 sourceComponentId: itemContext.id,
               ),
             );
@@ -74,7 +80,7 @@ final pocketChoiceCardCatalogItem = CatalogItem(
               : () {
                   itemContext.dispatchEvent(
                     UserActionEvent(
-                      name: 'submit_choice',
+                      name: submitAction,
                       sourceComponentId: itemContext.id,
                       context: {
                         'selected': [selectedValue],
@@ -246,6 +252,9 @@ class OpenNoteFunction extends SynchronousClientFunction {
 /// 只允许使用 PocketMind 自己定义的业务组件。
 final Catalog pocketMindA2uiCatalog = Catalog(
   [
+    pocketColumnCatalogItem,
+    pocketTextCatalogItem,
+    pocketButtonCatalogItem,
     pocketChoiceCardCatalogItem,
     pocketInfoCardCatalogItem,
     pocketNoteActionListCatalogItem,

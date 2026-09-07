@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:genui/genui.dart';
 import 'package:pocketmind/demo/a2ui/a2ui_stream_api_service.dart';
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/util/theme_data.dart';
 import 'package:uuid/uuid.dart';
 
@@ -39,9 +40,7 @@ class _GenUiDemoPageState extends ConsumerState<GenUiDemoPage> {
   @override
   void initState() {
     super.initState();
-    _surfaceController = SurfaceController(
-      catalogs: [BasicCatalogItems.asCatalog()],
-    );
+    _surfaceController = SurfaceController(catalogs: [pocketMindA2uiCatalog]);
     _transportAdapter = A2uiTransportAdapter();
 
     _transportAdapter.incomingMessages.listen(_surfaceController.handleMessage);
@@ -272,7 +271,7 @@ class _GenUiDemoPageState extends ConsumerState<GenUiDemoPage> {
         // 用户选择深入方向 → 后端据选择续推第二段流式讲解。
         // mutuallyExclusive 的 ChoicePicker 把选中值写成数组(如 ["热修复原理"]),
         // 因此 topic 可能是 List 或 String,这里统一取首个非空值。
-        final topic = _firstNonEmpty(context['topic']);
+        final topic = _firstNonEmpty(context['selected']);
         if (topic == null) {
           _emitDataModel(surfaceId, '/status', '请先选择一个方向');
           return;

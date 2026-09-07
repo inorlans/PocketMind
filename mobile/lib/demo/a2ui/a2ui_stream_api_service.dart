@@ -7,7 +7,7 @@ import 'package:ag_ui/ag_ui.dart'
         RunStartedEvent;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:genui/genui.dart' show basicCatalogId;
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 
 final a2uiStreamApiServiceProvider = Provider<A2uiStreamApiService>((ref) {
   return A2uiStreamApiService();
@@ -100,9 +100,8 @@ class A2uiStreamApiService {
     Map<String, Object?> root() {
       return {
         'id': 'root',
-        'component': 'Column',
+        'component': 'PocketColumn',
         'children': List<String>.from(rootChildren),
-        'align': 'stretch',
       };
     }
 
@@ -111,7 +110,7 @@ class A2uiStreamApiService {
       'version': 'v0.9',
       'createSurface': {
         'surfaceId': surfaceId,
-        'catalogId': basicCatalogId,
+        'catalogId': pocketMindA2uiCatalogId,
       },
     });
     if (!await wait()) return;
@@ -194,9 +193,8 @@ class A2uiStreamApiService {
 
     Map<String, Object?> root() => {
       'id': 'root',
-      'component': 'Column',
+      'component': 'PocketColumn',
       'children': List<String>.from(rootChildren),
-      'align': 'stretch',
     };
 
     // ===== ⑦ 状态即时反馈 =====
@@ -268,13 +266,13 @@ class A2uiStreamApiService {
     return [
       {
         'id': 'titleText',
-        'component': 'Text',
+        'component': 'PocketText',
         'text': {'path': '/title'},
         'variant': 'h2',
       },
       {
         'id': 'answer1',
-        'component': 'Text',
+        'component': 'PocketText',
         'text': {'path': '/answer1'},
       },
     ];
@@ -282,56 +280,21 @@ class A2uiStreamApiService {
 
   List<Map<String, Object?>> _choiceComponents() {
     return [
-      {'id': 'choiceCard', 'component': 'Card', 'child': 'choiceColumn'},
       {
-        'id': 'choiceColumn',
-        'component': 'Column',
-        'children': [
-          'choiceTitle',
-          'choiceStatus',
-          'topicPicker',
-          'deepButton',
-        ],
-        'align': 'stretch',
-      },
-      {
-        'id': 'choiceTitle',
-        'component': 'Text',
-        'text': '想深入哪个方向?',
-        'variant': 'h4',
-      },
-      {
-        'id': 'choiceStatus',
-        'component': 'Text',
-        'text': {'path': '/status'},
-        'variant': 'caption',
-      },
-      {
-        'id': 'topicPicker',
-        'component': 'ChoicePicker',
-        'label': '深入方向',
-        'variant': 'mutuallyExclusive',
-        'value': {'path': '/choice/topic'},
-        'options': [
-          {'label': '热修复原理', 'value': '热修复原理'},
-          {'label': '自定义 ClassLoader', 'value': '自定义 ClassLoader'},
-        ],
-      },
-      {
-        'id': 'deepButton',
-        'component': 'Button',
-        'variant': 'primary',
-        'child': 'deepButtonLabel',
-        'action': {
-          'event': {
-            'name': 'deep_dive',
-            'context': {
-              'topic': {'path': '/choice/topic'},
-            },
+        'id': 'choiceCard',
+        'component': 'PocketChoiceCard',
+        'title': '想深入哪个方向?',
+        'items': [
+          {'value': '热修复原理', 'title': '热修复原理', 'description': '了解运行时替换的基本机制'},
+          {
+            'value': '自定义 ClassLoader',
+            'title': '自定义 ClassLoader',
+            'description': '看看类加载边界如何设计',
           },
-        },
+        ],
+        'submitAction': 'deep_dive',
+        'regenerateAction': 'regenerate_choices',
       },
-      {'id': 'deepButtonLabel', 'component': 'Text', 'text': '展开讲解'},
     ];
   }
 
@@ -339,7 +302,7 @@ class A2uiStreamApiService {
     return [
       {
         'id': 'answer2',
-        'component': 'Text',
+        'component': 'PocketText',
         'text': {'path': '/answer2'},
       },
     ];
@@ -347,26 +310,20 @@ class A2uiStreamApiService {
 
   List<Map<String, Object?>> _doneComponents() {
     return [
-      {'id': 'doneCard', 'component': 'Card', 'child': 'doneColumn'},
       {
-        'id': 'doneColumn',
-        'component': 'Column',
+        'id': 'doneCard',
+        'component': 'PocketColumn',
         'children': ['doneButton', 'doneStatus'],
-        'align': 'stretch',
       },
       {
         'id': 'doneButton',
-        'component': 'Button',
-        'variant': 'primary',
-        'child': 'doneButtonLabel',
-        'action': {
-          'event': {'name': 'mark_done', 'context': <String, Object?>{}},
-        },
+        'component': 'PocketButton',
+        'label': '理解了',
+        'actionName': 'mark_done',
       },
-      {'id': 'doneButtonLabel', 'component': 'Text', 'text': '理解了'},
       {
         'id': 'doneStatus',
-        'component': 'Text',
+        'component': 'PocketText',
         'text': {'path': '/status'},
         'variant': 'caption',
       },
