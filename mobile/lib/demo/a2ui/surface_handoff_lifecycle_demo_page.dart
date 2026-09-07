@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:genui/genui.dart';
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 
 /// PLAN Task 1.3a 的验证 spike:测试"流式中的临时 SurfaceController → 交接给
 /// 持久化后的 SurfaceController"这个动作,交接瞬间会不会闪烁、旧 controller
@@ -32,10 +33,10 @@ const String _surfaceId = 'handoff-demo';
 /// 同一份序列同步喂给全新 controller,验证交接前后渲染内容完全一致。
 List<String> fixedHandoffMessages() => [
   '{"version":"v0.9","createSurface":{"surfaceId":"$_surfaceId",'
-      '"catalogId":"$basicCatalogId"}}',
+      '"catalogId":"$pocketMindA2uiCatalogId"}}',
   '{"version":"v0.9","updateComponents":{"surfaceId":"$_surfaceId",'
-      '"components":[{"id":"root","component":"Column","children":["title"]},'
-      '{"id":"title","component":"Text","text":{"path":"/title"},"variant":"h2"}]}}',
+      '"components":[{"id":"root","component":"PocketColumn","children":["title"]},'
+      '{"id":"title","component":"PocketText","text":{"path":"/title"},"variant":"h2"}]}}',
   '{"version":"v0.9","updateDataModel":{"surfaceId":"$_surfaceId",'
       '"path":"/title","value":"生命周期交接测试"}}',
 ];
@@ -57,9 +58,7 @@ class _SurfaceHandoffLifecycleDemoPageState
   }
 
   void _startLiveStreaming() {
-    final controller = SurfaceController(
-      catalogs: [BasicCatalogItems.asCatalog()],
-    );
+    final controller = SurfaceController(catalogs: [pocketMindA2uiCatalog]);
     final adapter = A2uiTransportAdapter();
     adapter.incomingMessages.listen(controller.handleMessage);
     _liveController = controller;
@@ -85,7 +84,7 @@ class _SurfaceHandoffLifecycleDemoPageState
     if (!mounted) return;
 
     final finalController = SurfaceController(
-      catalogs: [BasicCatalogItems.asCatalog()],
+      catalogs: [pocketMindA2uiCatalog],
     );
     for (final raw in fixedHandoffMessages()) {
       final json = jsonDecode(raw) as Map<String, dynamic>;

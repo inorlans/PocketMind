@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_streaming_text_markdown/flutter_streaming_text_markdown.dart';
 import 'package:genui/genui.dart';
+import 'package:pocketmind/a2ui/pocketmind_catalog.dart';
 import 'package:pocketmind/util/theme_data.dart';
 
 const String _genuiSurfaceId = 'markdown-sse-mock-genui-text';
@@ -38,13 +39,11 @@ class _MarkdownSseMockDemoPageState extends State<MarkdownSseMockDemoPage> {
   @override
   void initState() {
     super.initState();
-    _genuiController = SurfaceController(
-      catalogs: [BasicCatalogItems.asCatalog()],
-    );
+    _genuiController = SurfaceController(catalogs: [pocketMindA2uiCatalog]);
     _genuiController.handleMessage(
       const CreateSurface(
         surfaceId: _genuiSurfaceId,
-        catalogId: basicCatalogId,
+        catalogId: pocketMindA2uiCatalogId,
       ),
     );
     _genuiController.handleMessage(
@@ -53,7 +52,7 @@ class _MarkdownSseMockDemoPageState extends State<MarkdownSseMockDemoPage> {
         components: [
           const Component(
             id: 'root',
-            type: 'Text',
+            type: 'PocketText',
             properties: {
               'text': {'path': '/text'},
             },
