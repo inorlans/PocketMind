@@ -174,7 +174,6 @@ mobile/
 │   ├── providers/            # 状态管理 (Riverpod Providers 定义)
 │   │
 │   ├── util/                 # 工具类 (Url 处理, 主题, 全局配置)
-│   ├── lan_sync/                 # 局域网同步
 │   ├── router/               # 路由
 │   ├── service/              # 业务
 │   ├── main.dart             # 主应用 App 入口
