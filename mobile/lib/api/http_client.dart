@@ -429,10 +429,12 @@ String _handleError(DioException error) {
       return '连接超时，请检查网络';
     case DioExceptionType.sendTimeout:
       return '发送超时，请检查网络';
-    case DioExceptionType.receiveTimeout:
-      return '接收超时，请检查网络';
-    case DioExceptionType.badResponse:
-      return _handleStatusCode(error.response?.statusCode);
+case DioExceptionType.receiveTimeout:
+    return '接收超时，请检查网络';
+case DioExceptionType.transformTimeout:
+    return '数据转换超时，请检查网络';
+case DioExceptionType.badResponse:
+
     case DioExceptionType.cancel:
       return '请求已取消';
     case DioExceptionType.connectionError:
