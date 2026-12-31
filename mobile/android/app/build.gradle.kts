@@ -51,9 +51,11 @@ android {
             storePassword = keystoreProperties.getProperty("storePassword")
         }
     }
-    buildTypes {
+        buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".test"
         }
+
         getByName("release") {
             // 关键：应用签名配置。确保这里的 "release" 和下面 signingConfigs 里创建的名字一致
             signingConfig = signingConfigs.getByName("release")
