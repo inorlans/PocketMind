@@ -1,7 +1,10 @@
 name: Build Debug APK
 
-on:
+"on":
   workflow_dispatch:
+  push:
+    branches:
+      - master
 
 jobs:
   build:
@@ -32,7 +35,7 @@ jobs:
 
       - name: Run build_runner
         working-directory: mobile
-        run: flutter pub run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Build debug APK
         working-directory: mobile
